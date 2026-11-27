@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crypto Alpha Scanner — Polymarket &amp; Perp Funding-Rate Terminal</title>
+  <meta name="description" content="Live client-side scanner for Hyperliquid & Binance perp funding-rate arbitrage and Polymarket mispriced spreads." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-mark">α</div>
+      <div>
+        <h1>Crypto Alpha Scanner</h1>
+        <p class="subtitle">Live Perp Funding-Rate Arbitrage &amp; Polymarket Spread Terminal</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <div class="status-pills" id="statusPills">
+        <span class="pill pill-loading" id="pill-hl">Hyperliquid: ...</span>
+        <span class="pill pill-loading" id="pill-bn">Binance: ...</span>
+        <span class="pill pill-loading" id="pill-pm">Polymarket: ...</span>
+      </div>
+      <button class="btn btn-secondary" id="refreshBtn" type="button">↻ Refresh</button>
+      <label class="toggle-wrap" title="Auto-refresh every 60 seconds">
+        <input type="checkbox" id="autoRefreshToggle" checked />
+        <span>Auto 60s</span>
+      </label>
+      <a class="btn btn-pro" href="#pro-kit">⚡ Pro Bot Kit ($19)</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Summary Strip -->
+    <section class="kpi-grid" aria-label="Key Market Metrics">
+      <article class="kpi-card">
+        <span class="kpi-label">Top Perp Funding APR</span>
+        <strong class="kpi-value" id="kpiTopApr">—</strong>
+        <span class="kpi-meta" id="kpiTopAprMeta">Loading live venues...</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Top Cross-Venue Spread</span>
+        <strong class="kpi-value" id="kpiCrossSpread">—</strong>
+        <span class="kpi-meta" id="kpiCrossSpreadMeta">Hyperliquid vs Binance</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Polymarket Top Mispricing / Spread</span>
+        <strong class="kpi-value" id="kpiPolySpread">—</strong>
+        <span class="kpi-meta" id="kpiPolySpreadMeta">Scanning Gamma API...</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Markets Scanned</span>
+        <strong class="kpi-value" id="kpiCount">—</strong>
+        <span class="kpi-meta" id="kpiUpdated">Updated: —</span>
+      </article>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="funding" role="tab" aria-selected="true">Perp Funding Rates</button>
+      <button class="tab" data-tab="arb" role="tab" aria-selected="false">Cross-Venue Arb</button>
+      <button class="tab" data-tab="polymarket" role="tab" aria-selected="false">Polymarket Alpha</button>
+    </nav>
+
+    <!-- Tab 1: Perp Funding Rates -->
+    <section class="panel active" id="panel-funding" role="tabpanel">
+      <div class="panel-controls">
+        <input type="search" id="fundingSearch" class="input" placeholder="Filter ticker (e.g. BTC, ETH, SOL)..." />
+        <select id="venueFilter" class="select">
+          <option value="all">All Venues (HL + Binance)</option>
+          <option value="Hyperliquid">Hyperliquid Only</option>
+          <option value="Binance">Binance Futures Only</option>
+        </select>
+        <select id="minAprFilter" class="select">
+          <option value="0">All APRs</option>
+          <option value="10">≥ 10% APR</option>
+          <option value="25">≥ 25% APR</option>
+          <option value="50">≥ 50% APR</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Venue</th>
+              <th>Mark Price</th>
+              <th>Period Rate</th>
+              <th>Annualized APR</th>
+              <th>Carry Trade Bias</th>
+              <th>24h Vol / OI</th>
+            </tr>
+          </thead>
+          <tbody id="fundingTableBody">
+            <tr><td colspan="7" class="empty-cell">Fetching live funding rates...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab 2: Cross-Venue Arbitrage -->
+    <section class="panel" id="panel-arb" role="tabpanel">
+      <div class="panel-note">
+        Compares annualized funding APR for matching tickers on <strong>Hyperliquid</strong> (1h funding) vs <strong>Binance Futures</strong> (8h funding). Positive spread = short the higher-APR venue, long the lower-APR venue.
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Hyperliquid APR</th>
+              <th>Binance APR</th>
+              <th>Net APR Spread</th>
+              <th>Suggested Arb Pair</th>
+            </tr>
+          </thead>
+          <tbody id="arbTableBody">
+            <tr><td colspan="5" class="empty-cell">Calculating cross-venue spreads...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab 3: Polymarket Alpha -->
+    <section class="panel" id="panel-polymarket" role="tabpanel">
+      <div class="panel-controls">
+        <input type="search" id="polySearch" class="input" placeholder="Search prediction markets..." />
+        <select id="polySort" class="select">
+          <option value="spread">Sort: Highest Spread / Mispricing</option>
+          <option value="volume">Sort: Highest 24h Volume</option>
+          <option value="liquidity">Sort: Highest Liquidity</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Market Question</th>
+              <th>YES / NO</th>
+              <th>YES+NO Sum</th>
+              <th>Book Spread</th>
+              <th>24h Volume</th>
+              <th>Liquidity</th>
+              <th>Link</th>
+            </tr>
+          </thead>
+          <tbody id="polyTableBody">
+            <tr><td colspan="7" class="empty-cell">Fetching Polymarket Gamma API...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Pro Bot Kit Upsell -->
+    <section class="pro-section" id="pro-kit">
+      <div class="pro-badge">PRO AUTOMATION KIT · v1.0</div>
+      <div class="pro-grid">
+        <div class="pro-copy">
+          <h2>Crypto Alpha Scanner Pro Bot Kit — <span class="price-tag">$19 USDC</span></h2>
+          <p>
+            Turn this live dashboard into a 24/7 automated alert &amp; execution-ready CLI pipeline. Zero external dependencies — runs on any VPS, Mac, Linux, or Windows machine with Python 3.10+.
+          </p>
+          <ul class="pro-features">
+            <li><strong>24/7 CLI Scanner (<code>scanner_pro.py</code>):</strong> Polls Hyperliquid, Binance Futures, and Polymarket Gamma APIs on custom intervals.</li>
+            <li><strong>Cross-Venue Funding Arb Detector:</strong> Flags delta-neutral HL vs Binance funding spreads above your APR threshold.</li>
+            <li><strong>Polymarket Mispricing Alerts:</strong> Detects YES+NO sum deviations (&lt;$0.98 or &gt;$1.02) and wide book spreads on high-volume markets.</li>
+            <li><strong>Discord / Slack / Webhook Alerts + CSV/JSON Export:</strong> Instant push notifications + structured logs.</li>
+            <li><strong>Full Unit Test Suite:</strong> Verified <code>unittest</code> coverage included.</li>
+          </ul>
+        </div>
+
+        <div class="pro-checkout">
+          <h3>Instant Delivery via USDC</h3>
+          <p class="checkout-step">1. Send <strong>19 USDC</strong> (Base, Arbitrum, Polygon, or Ethereum) to:</p>
+          <div class="wallet-box">
+            <code id="walletAddress">0x9bf9be52795B16B15984Cb031bA26A8718a05737</code>
+            <button class="btn btn-copy" id="copyWalletBtn" type="button">Copy</button>
+          </div>
+          <span class="copy-feedback" id="copyFeedback" aria-live="polite"></span>
+
+          <p class="checkout-step">2. Email your Tx hash for instant ZIP delivery (<code>crypto-alpha-scanner-pro-v1.0.zip</code>):</p>
+          <a
+            class="btn btn-pro btn-block"
+            id="mailtoBtn"
+            href="mailto:alborotv@gmail.com?subject=Crypto%20Alpha%20Scanner%20Pro%20Bot%20Kit%20(%2419%20USDC)&body=Hi%2C%20I%20sent%20%2419%20USDC%20to%200x9bf9be52795B16B15984Cb031bA26A8718a05737.%0A%0ATx%20Hash%3A%20%0AChain%20(Base%2FArbitrum%2FPolygon%2FEth)%3A%20%0ADelivery%20Email%3A%20"
+          >
+            ✉ Send Tx Hash to alborotv@gmail.com
+          </a>
+          <p class="checkout-note">
+            Package: <code>crypto-alpha-scanner-pro-v1.0.zip</code> · Pure Python 3 · MIT License
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Crypto Alpha Scanner · Client-side live feeds from Hyperliquid, Binance Futures &amp; Polymarket Gamma API.</span>
+    <span>Not financial advice. Verify execution liquidity before trading.</span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

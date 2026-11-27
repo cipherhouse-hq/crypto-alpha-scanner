@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://quietstack-labs.github.io/crypto-alpha-scanner/sitemap.xml

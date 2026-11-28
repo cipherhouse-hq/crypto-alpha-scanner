@@ -1,9 +1,11 @@
 # Crypto Alpha Scanner
 
+By [CipherHouse](https://cipherhouse-hq.github.io/) · [@cipher__house](https://x.com/cipher__house)
+
 Live client-side terminal for **Hyperliquid** and **Binance USDⓈ-M Futures** funding comparisons and **Polymarket** bid–ask spreads.
 
-- [Live terminal](https://quietstack-labs.github.io/crypto-alpha-scanner/) — compare active contracts, model net funding carry after taker fees and compose an X post from the current funding leader.
-- [Pro Alert Bot Kit](https://quietstack-labs.github.io/crypto-alpha-scanner/#pro-kit) — ZIP with Python scanner, Telegram and Discord alerts, CSV/JSON export, tests and setup guide. The checkout accepts 19 USDC with manual delivery.
+- [Live terminal](https://cipherhouse-hq.github.io/crypto-alpha-scanner/) — compare active contracts, model net funding carry after taker fees and compose an X post from the current funding leader.
+- [Pro Alert Bot Kit](https://cipherhouse-hq.github.io/crypto-alpha-scanner/#pro-kit) — ZIP with Python scanner, Telegram and Discord alerts, CSV/JSON export, tests and setup guide. The checkout accepts 19 USDC with manual delivery.
 
 ## X snapshot CLI
 

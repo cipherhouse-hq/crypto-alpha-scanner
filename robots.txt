@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://quietstack-labs.github.io/crypto-alpha-scanner/sitemap.xml
+Sitemap: https://cipherhouse-hq.github.io/crypto-alpha-scanner/sitemap.xml

@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pro-bot-kit"))
 from scanner_pro import run_scan
 
 
-TERMINAL_URL = "https://quietstack-labs.github.io/crypto-alpha-scanner/"
+TERMINAL_URL = "https://cipherhouse-hq.github.io/crypto-alpha-scanner/"
 
 
 def format_post(result):

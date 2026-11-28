@@ -47,7 +47,7 @@ Start with `GET /markets?active=true&closed=false&limit=50&order=volume24hr&asce
 ## 4. Run the scanner and route its alerts
 
 ```bash
-git clone https://github.com/quietstack-labs/crypto-alpha-scanner.git
+git clone https://github.com/cipherhouse-hq/crypto-alpha-scanner.git
 cd crypto-alpha-scanner
 python pro-bot-kit/scanner_pro.py --json
 python pro-bot-kit/scanner_pro.py --watch 300 --min-apr 25 --min-spread 0.04 --min-volume 10000
@@ -58,4 +58,4 @@ Set `DISCORD_WEBHOOK_URL` to enable a Discord channel, or set `TELEGRAM_BOT_TOKE
 
 [Telegram sendMessage](https://core.telegram.org/bots/api#sendmessage) · [Discord incoming webhooks](https://docs.discord.com/developers/resources/webhook#execute-webhook)
 
-Try the [live funding calculator](https://quietstack-labs.github.io/crypto-alpha-scanner/) or get the [Pro Alert Bot Kit](https://quietstack-labs.github.io/crypto-alpha-scanner/#pro-kit) with its setup guide and tests in one ZIP.
+Try the [live funding calculator](https://cipherhouse-hq.github.io/crypto-alpha-scanner/) or get the [Pro Alert Bot Kit](https://cipherhouse-hq.github.io/crypto-alpha-scanner/#pro-kit) with its setup guide and tests in one ZIP.

@@ -9,7 +9,7 @@ const API_URLS = {
 };
 
 const PRO_WALLET = '0x9bf9be52795B16B15984Cb031bA26A8718a05737';
-const TERMINAL_URL = 'https://quietstack-labs.github.io/crypto-alpha-scanner/';
+const TERMINAL_URL = 'https://cipherhouse-hq.github.io/crypto-alpha-scanner/';
 
 const number = (value) => value == null || value === '' ? NaN : Number(value);
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({
@@ -420,6 +420,7 @@ if (typeof document !== 'undefined') {
     if (!state.funding.length) return;
     const url = new URL('https://x.com/intent/tweet');
     url.searchParams.set('text', shareText(state.funding[0], state.updated));
+    url.searchParams.set('via', 'cipher__house');
     window.open(url, '_blank', 'noopener');
   });
 

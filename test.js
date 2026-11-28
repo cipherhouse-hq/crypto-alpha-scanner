@@ -103,7 +103,7 @@ function runTests() {
   test('X text identifies the snapshot and fits inside 280 characters', () => {
     const text = app.shareText({ symbol: 'BTCUSDT', venue: 'Binance', apr: -10.95, periodRate: -.0001, periodLabel: '8h' }, new Date('2026-11-28T04:01:00Z'));
     assert.match(text, /04:01 UTC: BTCUSDT on Binance at -10.9% annualized \(-1.00 bps\/8h\)/);
-    assert.ok(text.includes('https://quietstack-labs.github.io/crypto-alpha-scanner/'));
+    assert.ok(text.includes('https://cipherhouse-hq.github.io/crypto-alpha-scanner/'));
     assert.ok(text.length <= 280);
   });
 

@@ -37,4 +37,4 @@ python scanner_pro.py --watch 300 --cooldown 3600 --min-apr 25 --min-spread 0.04
 
 Watch mode checks every 300 seconds and suppresses repeats of the same leaders for an hour per destination. Stop it with Ctrl+C. Provider errors go to stderr and healthy sources remain available. If a delivery fails, the next eligible watch pass can retry it. The legacy `--webhook` option still accepts a generic webhook URL. The bot monitors data and sends messages. It has no order execution or wallet access.
 
-[Live terminal](https://quietstack-labs.github.io/crypto-alpha-scanner/)
+[Live terminal](https://cipherhouse-hq.github.io/crypto-alpha-scanner/)

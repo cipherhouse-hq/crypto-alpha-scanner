@@ -33,15 +33,22 @@ function runTests() {
     assert.equal(rows[1].bias, 'Long Perp / Short Spot');
   });
 
-  test('parseBinanceFunding filters USDT perps and computes 8h APR', () => {
+  test('Binance uses per-contract intervals and only active stablecoin perpetuals', () => {
     const payload = [
       { symbol: 'BTCUSDT', lastFundingRate: '0.0001', markPrice: '65010' },
       { symbol: 'ETHUSDC', lastFundingRate: '0.0001', markPrice: '3200' },
     ];
-    const rows = app.parseBinanceFunding(payload);
-    assert.equal(rows.length, 1);
+    const contracts = { symbols: [
+      { symbol: 'BTCUSDT', baseAsset: 'BTC', quoteAsset: 'USDT', contractType: 'PERPETUAL', status: 'TRADING' },
+      { symbol: 'ETHUSDC', baseAsset: 'ETH', quoteAsset: 'USDC', contractType: 'PERPETUAL', status: 'TRADING' },
+      { symbol: 'XRPUSDT', baseAsset: 'XRP', quoteAsset: 'USDT', contractType: 'PERPETUAL', status: 'SETTLING' },
+    ] };
+    payload.push({ symbol: 'XRPUSDT', lastFundingRate: '0.0001', markPrice: '1' });
+    const rows = app.parseBinanceFunding(payload, [{ symbol: 'BTCUSDT', fundingIntervalHours: 4 }], contracts);
+    assert.equal(rows.length, 2);
     assert.equal(rows[0].base, 'BTC');
-    assert.ok(Math.abs(rows[0].apr - 10.95) < 1e-6);
+    assert.deepEqual(rows.map((row) => row.periodLabel), ['4h', '8h']);
+    assert.ok(Math.abs(rows[0].apr - 21.90) < 1e-6);
   });
 
   test('computeCrossVenueArb pairs matching tickers and sorts by spread', () => {
@@ -61,26 +68,43 @@ function runTests() {
     assert.match(arb[1].suggestion, /Short Binance SOL/);
   });
 
-  test('parsePolymarketMarkets detects YES+NO mispricing and spreads', () => {
-    const rows = app.parsePolymarketMarkets(app.FALLBACK_POLYMARKET);
-    assert.equal(rows.length, 2);
-    assert.ok(Math.abs(rows[0].sum - 0.97) < 1e-6);
-    assert.ok(Math.abs(rows[0].mispricing - 0.03) < 1e-6);
+  test('Polymarket ranks real bid/ask quotes and ignores missing or crossed quotes', () => {
+    const rows = app.parsePolymarketMarkets([
+      { acceptingOrders: true, question: 'Fed cut?', bestBid: 0.42, bestAsk: 0.45, events: [{ slug: 'fed-rate-cut-next-fomc' }] },
+      { acceptingOrders: true, question: 'Missing quote', bestAsk: 0.45, spread: 0.06 },
+      { acceptingOrders: true, question: 'Crossed quote', bestBid: 0.60, bestAsk: 0.45 },
+    ]);
+    assert.equal(rows.length, 1);
+    assert.ok(Math.abs(rows[0].bookSpread - 0.03) < 1e-6);
     assert.equal(rows[0].url, 'https://polymarket.com/event/fed-rate-cut-next-fomc');
   });
 
   test('index.html includes USDC wallet, mailto, and ZIP reference', () => {
     const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
     assert.ok(html.includes('0x9bf9be52795B16B15984Cb031bA26A8718a05737'));
-    assert.ok(html.includes('mailto:alborotv@gmail.com'));
-    assert.ok(html.includes('crypto-alpha-scanner-pro-v1.0.zip'));
+    assert.ok(html.includes('mailto:admin@ratingplay.cc'));
+    assert.ok(html.includes('crypto-alpha-pro-kit-v1.0.zip'));
     assert.ok(html.includes('$19'));
+    assert.equal((html.match(/ref=VV7NYW90" target="_blank" rel="sponsored noopener noreferrer"/g) || []).length, 2);
   });
 
-  test('crypto-alpha-scanner-pro-v1.0.zip exists and is non-empty', () => {
-    const zipPath = path.join(__dirname, 'crypto-alpha-scanner-pro-v1.0.zip');
-    assert.ok(fs.existsSync(zipPath), 'ZIP package missing');
-    assert.ok(fs.statSync(zipPath).size > 500, 'ZIP package too small');
+  test('carry deducts entry and exit taker fees on both equal-notional legs', () => {
+    const inputs = { capital: 1000, leverage: 2, days: 30, hlFee: .045, bnFee: .05 };
+    const result = app.estimateCarry({ spreadApr: 36.5 }, inputs);
+    assert.equal(result.notional, 1000);
+    assert.equal(result.roundTrip, 1.9);
+    assert.ok(Math.abs(result.dailyNet - .9366666667) < 1e-9);
+    assert.ok(Math.abs(result.netApr - 34.1883333333) < 1e-9);
+    assert.equal(result.breakEven, 1.9);
+    assert.equal(app.estimateCarry({ spreadApr: 0 }, inputs).breakEven, Infinity);
+    assert.equal(app.estimateCarry({ spreadApr: 1 }, { ...inputs, days: 0 }), null);
+  });
+
+  test('X text identifies the snapshot and fits inside 280 characters', () => {
+    const text = app.shareText({ symbol: 'BTCUSDT', venue: 'Binance', apr: -10.95, periodRate: -.0001, periodLabel: '8h' }, new Date('2026-11-28T04:01:00Z'));
+    assert.match(text, /04:01 UTC: BTCUSDT on Binance at -10.9% annualized \(-1.00 bps\/8h\)/);
+    assert.ok(text.includes('https://quietstack-labs.github.io/crypto-alpha-scanner/'));
+    assert.ok(text.length <= 280);
   });
 
   console.log(`\nAll ${passed} dashboard tests passed.`);

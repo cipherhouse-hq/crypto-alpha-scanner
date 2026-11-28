@@ -3,31 +3,18 @@
 const API_URLS = {
   hyperliquid: 'https://api.hyperliquid.xyz/info',
   binance: 'https://fapi.binance.com/fapi/v1/premiumIndex',
-  polymarket: 'https://gamma-api.polymarket.com/markets?closed=false&limit=25',
+  binanceIntervals: 'https://fapi.binance.com/fapi/v1/fundingInfo',
+  binanceContracts: 'https://fapi.binance.com/fapi/v1/exchangeInfo',
+  polymarket: 'https://gamma-api.polymarket.com/markets?active=true&closed=false&limit=50&order=volume24hr&ascending=false',
 };
 
 const PRO_WALLET = '0x9bf9be52795B16B15984Cb031bA26A8718a05737';
+const TERMINAL_URL = 'https://quietstack-labs.github.io/crypto-alpha-scanner/';
 
-const FALLBACK_POLYMARKET = [
-  {
-    id: 'fallback-1',
-    question: 'Fed rate cut at next FOMC meeting? (Sample Snapshot)',
-    slug: 'fed-rate-cut-next-fomc',
-    outcomePrices: '["0.42", "0.55"]',
-    volume24hr: 482000,
-    liquidity: 910000,
-    spread: 0.03,
-  },
-  {
-    id: 'fallback-2',
-    question: 'BTC above $100k before year end? (Sample Snapshot)',
-    slug: 'btc-above-100k',
-    outcomePrices: '["0.63", "0.35"]',
-    volume24hr: 1250000,
-    liquidity: 2100000,
-    spread: 0.02,
-  },
-];
+const number = (value) => value == null || value === '' ? NaN : Number(value);
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+})[c]);
 
 function annualizeRate(rate, periodsPerDay) {
   const num = Number(rate);
@@ -49,15 +36,15 @@ function parseHyperliquidFunding(payload) {
   for (let i = 0; i < Math.min(universe.length, ctxs.length); i++) {
     const asset = universe[i];
     const ctx = ctxs[i];
-    if (!asset?.name || !ctx) continue;
-    const rate = Number(ctx.funding);
-    const markPx = Number(ctx.markPx);
+    if (!asset?.name || asset.isDelisted || !ctx) continue;
+    const rate = number(ctx.funding);
+    const markPx = number(ctx.markPx);
     const dayVol = Number(ctx.dayNtlVlm);
-    if (!Number.isFinite(rate) || !Number.isFinite(markPx)) continue;
+    if (!Number.isFinite(rate) || !Number.isFinite(markPx) || markPx <= 0) continue;
     const apr = annualizeRate(rate, 24);
     rows.push({
       symbol: asset.name,
-      base: normalizeSymbol(asset.name),
+      base: asset.name.toUpperCase(),
       venue: 'Hyperliquid',
       markPrice: markPx,
       periodRate: rate,
@@ -71,22 +58,29 @@ function parseHyperliquidFunding(payload) {
   return rows;
 }
 
-function parseBinanceFunding(payload) {
-  if (!Array.isArray(payload)) return [];
+function parseBinanceFunding(payload, intervals, contracts) {
+  if (!Array.isArray(payload) || !Array.isArray(intervals) || !Array.isArray(contracts?.symbols)) return [];
+  const hoursBySymbol = new Map(intervals.map((item) => [item.symbol, item.fundingIntervalHours]));
+  const active = new Map(contracts.symbols.filter((item) =>
+    item.status === 'TRADING' && item.contractType === 'PERPETUAL' && ['USDT', 'USDC'].includes(item.quoteAsset)
+  ).map((item) => [item.symbol, item.baseAsset]));
   const rows = [];
   for (const item of payload) {
-    if (!item?.symbol || !item.symbol.endsWith('USDT')) continue;
-    const rate = Number(item.lastFundingRate);
-    const markPx = Number(item.markPrice);
+    const base = active.get(item?.symbol);
+    if (!base) continue;
+    const rate = number(item.lastFundingRate);
+    const markPx = number(item.markPrice);
+    const hours = hoursBySymbol.has(item.symbol) ? number(hoursBySymbol.get(item.symbol)) : 8;
     if (!Number.isFinite(rate) || !Number.isFinite(markPx) || markPx <= 0) continue;
-    const apr = annualizeRate(rate, 3);
+    if (!Number.isFinite(hours) || hours <= 0) continue;
+    const apr = annualizeRate(rate, 24 / hours);
     rows.push({
       symbol: item.symbol,
-      base: normalizeSymbol(item.symbol),
+      base,
       venue: 'Binance',
       markPrice: markPx,
       periodRate: rate,
-      periodLabel: '8h',
+      periodLabel: `${hours}h`,
       apr,
       absApr: Math.abs(apr),
       volume24h: 0,
@@ -105,12 +99,17 @@ function computeCrossVenueArb(hlRows, bnRows) {
     if (!hl) continue;
     const diff = hl.apr - bn.apr;
     const absSpread = Math.abs(diff);
+    const hlName = hl.symbol ?? hl.base;
+    const bnName = bn.symbol ?? bn.base;
     const suggestion =
       diff >= 0
-        ? `Short HL ${bn.base} / Long Binance ${bn.base}`
-        : `Short Binance ${bn.base} / Long HL ${bn.base}`;
+        ? `Short HL ${hlName} / Long Binance ${bnName}`
+        : `Short Binance ${bnName} / Long HL ${hlName}`;
     arb.push({
+      id: bnName,
       base: bn.base,
+      hlName,
+      bnName,
       hlApr: hl.apr,
       bnApr: bn.apr,
       spreadApr: absSpread,
@@ -122,39 +121,41 @@ function computeCrossVenueArb(hlRows, bnRows) {
 
 function parsePolymarketMarkets(payload) {
   if (!Array.isArray(payload)) return [];
-  return payload
-    .map((m) => {
-      let prices = [0.5, 0.5];
-      try {
-        const parsed =
-          typeof m.outcomePrices === 'string' ? JSON.parse(m.outcomePrices) : m.outcomePrices;
-        if (Array.isArray(parsed) && parsed.length >= 2) {
-          prices = [Number(parsed[0]) || 0, Number(parsed[1]) || 0];
-        }
-      } catch {
-        prices = [0.5, 0.5];
-      }
-      const yes = prices[0];
-      const no = prices[1];
-      const sum = yes + no;
-      const mispricing = Math.abs(1 - sum);
-      const bookSpread = Number.isFinite(Number(m.spread)) ? Number(m.spread) : mispricing;
-      const effectiveSpread = Math.max(bookSpread, mispricing);
-      return {
+  return payload.flatMap((m) => {
+      const bid = number(m?.bestBid);
+      const ask = number(m?.bestAsk);
+      if (!m?.acceptingOrders || !m.question || !(bid > 0 && ask < 1 && ask >= bid)) return [];
+      const eventSlug = m.events?.[0]?.slug;
+      return [{
         id: m.id,
-        question: m.question || 'Untitled Market',
-        url: m.slug ? `https://polymarket.com/event/${m.slug}` : 'https://polymarket.com',
-        yes,
-        no,
-        sum,
-        mispricing,
-        bookSpread,
-        effectiveSpread,
+        question: m.question,
+        url: eventSlug ? `https://polymarket.com/event/${encodeURIComponent(eventSlug)}` : 'https://polymarket.com',
+        bid,
+        ask,
+        bookSpread: ask - bid,
         volume24h: Number(m.volume24hr) || 0,
         liquidity: Number(m.liquidity) || 0,
-      };
-    })
-    .filter((m) => m.question);
+      }];
+    });
+}
+
+function estimateCarry(pair, { capital, leverage, days, hlFee, bnFee }) {
+  if (!pair || ![capital, leverage, days, hlFee, bnFee].every(Number.isFinite) ||
+      capital <= 0 || leverage < 1 || days <= 0 || hlFee < 0 || bnFee < 0) return null;
+  const notional = capital * leverage / 2;
+  const dailyGross = notional * pair.spreadApr / 100 / 365;
+  const roundTrip = notional * 2 * (hlFee + bnFee) / 100;
+  const dailyNet = dailyGross - roundTrip / days;
+  const netApr = dailyNet / capital * 365 * 100;
+  const breakEven = dailyGross > 0 ? roundTrip / dailyGross : roundTrip === 0 ? 0 : Infinity;
+  if (![notional, dailyNet, netApr].every(Number.isFinite)) return null;
+  return { notional, roundTrip, dailyNet, netApr, breakEven };
+}
+
+function shareText(top, updated) {
+  const time = updated.toISOString().slice(11, 16);
+  const apr = `${top.apr >= 0 ? '+' : ''}${top.apr.toFixed(1)}%`;
+  return `Funding watch ${time} UTC: ${top.symbol} on ${top.venue} at ${apr} annualized (${(top.periodRate * 10000).toFixed(2)} bps/${top.periodLabel}). Snapshot; rates change.\n${TERMINAL_URL}`;
 }
 
 function formatUsd(n) {
@@ -205,6 +206,13 @@ if (typeof document !== 'undefined') {
     autoRefreshToggle: document.getElementById('autoRefreshToggle'),
     copyWalletBtn: document.getElementById('copyWalletBtn'),
     copyFeedback: document.getElementById('copyFeedback'),
+    calculator: document.getElementById('calculator'),
+    pair: document.getElementById('calcPair'),
+    calcStatus: document.getElementById('calcStatus'),
+    netApr: document.getElementById('calcNetApr'),
+    dailyNet: document.getElementById('calcDaily'),
+    breakEven: document.getElementById('calcBreakEven'),
+    share: document.getElementById('shareAlpha'),
   };
 
   function setPill(el, label, status) {
@@ -213,62 +221,72 @@ if (typeof document !== 'undefined') {
     el.className = `pill ${status === 'live' ? 'pill-live' : status === 'fallback' ? 'pill-fallback' : 'pill-loading'}`;
   }
 
-  async function fetchPolymarketWithFallback() {
-    const candidates = [
-      { url: API_URLS.polymarket, mode: 'live' },
-      { url: `https://corsproxy.io/?${encodeURIComponent(API_URLS.polymarket)}`, mode: 'live' },
-      { url: `https://api.allorigins.win/raw?url=${encodeURIComponent(API_URLS.polymarket)}`, mode: 'live' },
-    ];
-    for (const c of candidates) {
-      try {
-        const res = await fetch(c.url, { signal: AbortSignal.timeout(7000) });
-        if (!res.ok) continue;
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-          return { rows: parsePolymarketMarkets(data), mode: c.mode };
-        }
-      } catch {
-        // Try next candidate
-      }
-    }
-    return { rows: parsePolymarketMarkets(FALLBACK_POLYMARKET), mode: 'fallback' };
+  async function fetchJson(url, options) {
+    const response = await fetch(url, { ...options, signal: AbortSignal.timeout(10000), cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
   }
 
   async function refreshAll() {
+    if (els.refreshBtn.disabled) return;
+    els.refreshBtn.disabled = true;
     setPill(els.pillHl, 'Hyperliquid: ...', 'loading');
     setPill(els.pillBn, 'Binance: ...', 'loading');
     setPill(els.pillPm, 'Polymarket: ...', 'loading');
 
     const [hlRes, bnRes, pmRes] = await Promise.allSettled([
-      fetch(API_URLS.hyperliquid, {
+      fetchJson(API_URLS.hyperliquid, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'metaAndAssetCtxs' }),
-      }).then((r) => r.json()),
-      fetch(API_URLS.binance).then((r) => r.json()),
-      fetchPolymarketWithFallback(),
+      }),
+      Promise.all([API_URLS.binance, API_URLS.binanceIntervals, API_URLS.binanceContracts].map((url) => fetchJson(url))),
+      fetchJson(API_URLS.polymarket),
     ]);
 
     const hlRows = hlRes.status === 'fulfilled' ? parseHyperliquidFunding(hlRes.value) : [];
-    const bnRows = bnRes.status === 'fulfilled' ? parseBinanceFunding(bnRes.value) : [];
-    const pmData = pmRes.status === 'fulfilled' ? pmRes.value : { rows: [], mode: 'fallback' };
+    const bnRows = bnRes.status === 'fulfilled' ? parseBinanceFunding(...bnRes.value) : [];
+    const pmRows = pmRes.status === 'fulfilled' ? parsePolymarketMarkets(pmRes.value) : [];
 
     setPill(els.pillHl, `Hyperliquid: ${hlRows.length ? 'LIVE' : 'ERR'}`, hlRows.length ? 'live' : 'fallback');
     setPill(els.pillBn, `Binance: ${bnRows.length ? 'LIVE' : 'ERR'}`, bnRows.length ? 'live' : 'fallback');
     setPill(
       els.pillPm,
-      `Polymarket: ${pmData.mode === 'live' ? 'LIVE' : 'SNAPSHOT'}`,
-      pmData.mode === 'live' ? 'live' : 'fallback'
+      `Polymarket: ${pmRows.length ? 'LIVE' : 'ERR'}`,
+      pmRows.length ? 'live' : 'fallback'
     );
 
     state.funding = [...hlRows, ...bnRows].sort((a, b) => b.absApr - a.absApr);
     state.arb = computeCrossVenueArb(hlRows, bnRows);
-    state.polymarket = pmData.rows;
+    state.polymarket = pmRows;
+    state.updated = new Date();
+    els.refreshBtn.disabled = false;
+    els.share.disabled = !state.funding.length;
 
     renderKpis();
     renderFunding();
     renderArb();
     renderPolymarket();
+    const selected = els.pair.value;
+    els.pair.replaceChildren(...state.arb.map((row) => new Option(`${row.hlName} / ${row.bnName}`, row.id)));
+    if (state.arb.some((row) => row.id === selected)) els.pair.value = selected;
+    els.pair.disabled = !state.arb.length;
+    renderCalculator();
+  }
+
+  function renderCalculator() {
+    const pair = state.arb.find((row) => row.id === els.pair.value);
+    const fields = ['capital', 'leverage', 'days', 'hlFee', 'bnFee'];
+    const inputs = fields.map((name) => els.calculator.elements.namedItem(name));
+    const result = inputs.every((input) => input.validity.valid) && estimateCarry(pair,
+      Object.fromEntries(fields.map((name, i) => [name, inputs[i].valueAsNumber])));
+    els.netApr.textContent = result ? `${result.netApr.toFixed(2)}%` : '—';
+    els.netApr.classList.toggle('neg', Boolean(result && result.netApr < 0));
+    els.dailyNet.textContent = result ? `${result.dailyNet.toFixed(2)} USDC` : '—';
+    els.breakEven.textContent = result ? (Number.isFinite(result.breakEven) ? `${result.breakEven.toFixed(2)} days` : 'No break-even') : '—';
+    els.calcStatus.textContent = result
+      ? `${pair.suggestion} · ${formatUsd(result.notional)} per leg · ${result.roundTrip.toFixed(2)} USDC round-trip fees`
+      : pair ? 'Enter valid capital, leverage, holding period and fees.' : 'Waiting for matching live contracts from both venues.';
   }
 
   function renderKpis() {
@@ -276,19 +294,28 @@ if (typeof document !== 'undefined') {
     if (top) {
       els.kpiTopApr.textContent = `${top.apr >= 0 ? '+' : ''}${top.apr.toFixed(1)}%`;
       els.kpiTopAprMeta.textContent = `${top.symbol} on ${top.venue} (${top.bias})`;
+    } else {
+      els.kpiTopApr.textContent = '—';
+      els.kpiTopAprMeta.textContent = 'Funding feeds unavailable';
     }
     const topArb = state.arb[0];
     if (topArb) {
       els.kpiCrossSpread.textContent = `${topArb.spreadApr.toFixed(1)}% APR`;
       els.kpiCrossSpreadMeta.textContent = topArb.suggestion;
+    } else {
+      els.kpiCrossSpread.textContent = '—';
+      els.kpiCrossSpreadMeta.textContent = 'No matching live contracts';
     }
-    const topPoly = [...state.polymarket].sort((a, b) => b.effectiveSpread - a.effectiveSpread)[0];
+    const topPoly = [...state.polymarket].sort((a, b) => b.bookSpread - a.bookSpread)[0];
     if (topPoly) {
-      els.kpiPolySpread.textContent = `${(topPoly.effectiveSpread * 100).toFixed(1)}¢`;
+      els.kpiPolySpread.textContent = `${(topPoly.bookSpread * 100).toFixed(1)}¢`;
       els.kpiPolySpreadMeta.textContent = topPoly.question.slice(0, 56);
+    } else {
+      els.kpiPolySpread.textContent = '—';
+      els.kpiPolySpreadMeta.textContent = 'Live quotes unavailable';
     }
     els.kpiCount.textContent = String(state.funding.length + state.polymarket.length);
-    els.kpiUpdated.textContent = `Updated: ${new Date().toLocaleTimeString()}`;
+    els.kpiUpdated.textContent = `Checked ${state.updated.toISOString().slice(11, 19)} UTC`;
   }
 
   function renderFunding() {
@@ -310,7 +337,7 @@ if (typeof document !== 'undefined') {
       .map(
         (r) => `
       <tr>
-        <td class="mono"><strong>${r.symbol}</strong></td>
+        <td class="mono"><strong>${escapeHtml(r.symbol)}</strong></td>
         <td><span class="badge-venue">${r.venue}</span></td>
         <td class="mono">${formatPrice(r.markPrice)}</td>
         <td class="mono">${(r.periodRate * 10000).toFixed(2)} bps / ${r.periodLabel}</td>
@@ -332,11 +359,11 @@ if (typeof document !== 'undefined') {
       .map(
         (r) => `
       <tr>
-        <td class="mono"><strong>${r.base}</strong></td>
+        <td class="mono"><strong>${escapeHtml(r.bnName)}</strong></td>
         <td class="mono ${r.hlApr >= 0 ? 'pos' : 'neg'}">${r.hlApr >= 0 ? '+' : ''}${r.hlApr.toFixed(2)}%</td>
         <td class="mono ${r.bnApr >= 0 ? 'pos' : 'neg'}">${r.bnApr >= 0 ? '+' : ''}${r.bnApr.toFixed(2)}%</td>
         <td class="mono pos">${r.spreadApr.toFixed(2)}%</td>
-        <td>${r.suggestion}</td>
+        <td>${escapeHtml(r.suggestion)}</td>
       </tr>`
       )
       .join('');
@@ -350,11 +377,11 @@ if (typeof document !== 'undefined') {
       .sort((a, b) => {
         if (sortBy === 'volume') return b.volume24h - a.volume24h;
         if (sortBy === 'liquidity') return b.liquidity - a.liquidity;
-        return b.effectiveSpread - a.effectiveSpread;
+        return b.bookSpread - a.bookSpread;
       });
 
     if (!rows.length) {
-      els.polyBody.innerHTML = '<tr><td colspan="7" class="empty-cell">No matching Polymarket markets.</td></tr>';
+      els.polyBody.innerHTML = '<tr><td colspan="6" class="empty-cell">No matching Polymarket markets.</td></tr>';
       return;
     }
 
@@ -362,13 +389,12 @@ if (typeof document !== 'undefined') {
       .map(
         (m) => `
       <tr>
-        <td class="question-cell">${m.question}</td>
-        <td class="mono">${(m.yes * 100).toFixed(1)}¢ / ${(m.no * 100).toFixed(1)}¢</td>
-        <td class="mono ${m.mispricing >= 0.015 ? 'warn' : ''}">$${m.sum.toFixed(3)}</td>
-        <td class="mono ${m.effectiveSpread >= 0.02 ? 'pos' : ''}">${(m.effectiveSpread * 100).toFixed(1)}¢</td>
+        <td class="question-cell">${escapeHtml(m.question)}</td>
+        <td class="mono">${(m.bid * 100).toFixed(1)}¢ / ${(m.ask * 100).toFixed(1)}¢</td>
+        <td class="mono">${(m.bookSpread * 100).toFixed(1)}¢</td>
         <td class="mono">${formatUsd(m.volume24h)}</td>
         <td class="mono">${formatUsd(m.liquidity)}</td>
-        <td><a class="btn btn-copy" href="${m.url}" target="_blank" rel="noopener">Trade ↗</a></td>
+        <td><a class="btn btn-copy" href="${m.url}" target="_blank" rel="noopener">View ↗</a></td>
       </tr>`
       )
       .join('');
@@ -386,6 +412,15 @@ if (typeof document !== 'undefined') {
       btn.setAttribute('aria-selected', 'true');
       document.getElementById(`panel-${btn.dataset.tab}`)?.classList.add('active');
     });
+  });
+
+  els.calculator.addEventListener('submit', (event) => event.preventDefault());
+  els.calculator.addEventListener('input', renderCalculator);
+  els.share.addEventListener('click', () => {
+    if (!state.funding.length) return;
+    const url = new URL('https://x.com/intent/tweet');
+    url.searchParams.set('text', shareText(state.funding[0], state.updated));
+    window.open(url, '_blank', 'noopener');
   });
 
   // Filters & actions
@@ -420,13 +455,14 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     API_URLS,
     PRO_WALLET,
-    FALLBACK_POLYMARKET,
     annualizeRate,
     normalizeSymbol,
     parseHyperliquidFunding,
     parseBinanceFunding,
     computeCrossVenueArb,
     parsePolymarketMarkets,
+    estimateCarry,
+    shareText,
     formatUsd,
     formatPrice,
   };

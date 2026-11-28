@@ -41,13 +41,13 @@
         "name": "Pro Python CLI Bot Kit (USDC)",
         "price": "19",
         "priceCurrency": "USD",
-        "description": "24/7 Python 3.10+ CLI scanner with Discord/Slack webhook alerts and CSV/JSON export. Payable in 19 USDC on Base/Arbitrum/Polygon/Ethereum.",
+        "description": "Python 3.10+ CLI scanner with Telegram and Discord alerts and CSV/JSON export. Pay 19 USDC on Base, Arbitrum One or Ethereum mainnet.",
         "url": "https://quietstack-labs.github.io/crypto-alpha-scanner/#pro-kit"
       }
     ]
   }
   </script>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=terminal-2" />
 </head>
 <body>
   <header class="topbar">
@@ -65,6 +65,7 @@
         <span class="pill pill-loading" id="pill-pm">Polymarket: ...</span>
       </div>
       <button class="btn btn-secondary" id="refreshBtn" type="button">↻ Refresh</button>
+      <button class="btn btn-secondary" id="shareAlpha" type="button" disabled>Share Live Alpha on X ↗</button>
       <label class="toggle-wrap" title="Auto-refresh every 60 seconds">
         <input type="checkbox" id="autoRefreshToggle" checked />
         <span>Auto 60s</span>
@@ -87,7 +88,7 @@
         <span class="kpi-meta" id="kpiCrossSpreadMeta">Hyperliquid vs Binance</span>
       </article>
       <article class="kpi-card">
-        <span class="kpi-label">Polymarket Top Mispricing / Spread</span>
+        <span class="kpi-label">Polymarket Widest Quoted Spread</span>
         <strong class="kpi-value" id="kpiPolySpread">—</strong>
         <span class="kpi-meta" id="kpiPolySpreadMeta">Scanning Gamma API...</span>
       </article>
@@ -96,6 +97,28 @@
         <strong class="kpi-value" id="kpiCount">—</strong>
         <span class="kpi-meta" id="kpiUpdated">Updated: —</span>
       </article>
+    </section>
+
+    <section class="calculator" aria-labelledby="calcTitle">
+      <div class="calc-heading">
+        <h2 id="calcTitle">Perp Funding Arbitrage Calculator</h2>
+        <p>Model equal USD notionals with half your capital on each venue.</p>
+      </div>
+      <form id="calculator" class="calc-fields">
+        <label>Live pair <select class="select" id="calcPair" disabled><option>Loading contracts…</option></select></label>
+        <label>Total capital (USDC) <input class="input" name="capital" type="number" min="0.01" step="any" value="1000" required></label>
+        <label>Leverage per leg (×) <input class="input" name="leverage" type="number" min="1" step="any" value="1" required></label>
+        <label>Holding period (days) <input class="input" name="days" type="number" min="0.01" step="any" value="30" required></label>
+        <label>Hyperliquid taker (%) <input class="input" name="hlFee" type="number" min="0" max="100" step="any" value="0.045" required></label>
+        <label>Binance taker (%) <input class="input" name="bnFee" type="number" min="0" max="100" step="any" value="0.05" required></label>
+      </form>
+      <dl class="calc-results" aria-live="polite">
+        <div><dt>Net APR after taker fees</dt><dd id="calcNetApr">—</dd></div>
+        <div><dt>Est. daily net yield</dt><dd id="calcDaily">—</dd></div>
+        <div><dt>Fee break-even</dt><dd id="calcBreakEven">—</dd></div>
+      </dl>
+      <p class="calc-status" id="calcStatus" aria-live="polite">Waiting for matching live contracts from both venues.</p>
+      <p class="calc-note">Uses current rates and editable example fees for entry and exit on both legs. Assumes stablecoin parity and constant funding during the hold. Excludes slippage, basis moves, transfer costs and liquidation.</p>
     </section>
 
     <!-- Navigation Tabs -->
@@ -144,7 +167,11 @@
     <!-- Tab 2: Cross-Venue Arbitrage -->
     <section class="panel" id="panel-arb" role="tabpanel">
       <div class="panel-note">
-        Compares annualized funding APR for matching tickers on <strong>Hyperliquid</strong> (1h funding) vs <strong>Binance Futures</strong> (8h funding). Positive spread = short the higher-APR venue, long the lower-APR venue.
+        Gross funding spread for matching underlying tickers. Hyperliquid settles hourly. Binance uses the published contract interval when available. The model shorts the higher rate and longs the lower rate.
+      </div>
+      <div class="panel-controls referral-actions">
+        <a class="btn btn-secondary" href="https://www.binance.com/register?ref=VV7NYW90" target="_blank" rel="sponsored noopener noreferrer">Open Binance Futures Account ↗</a>
+        <small>Affiliate link. We may earn a commission if you sign up.</small>
       </div>
       <div class="table-wrap">
         <table>
@@ -153,8 +180,8 @@
               <th>Symbol</th>
               <th>Hyperliquid APR</th>
               <th>Binance APR</th>
-              <th>Net APR Spread</th>
-              <th>Suggested Arb Pair</th>
+              <th>Gross APR Spread</th>
+              <th>Model Direction</th>
             </tr>
           </thead>
           <tbody id="arbTableBody">
@@ -166,10 +193,11 @@
 
     <!-- Tab 3: Polymarket Alpha -->
     <section class="panel" id="panel-polymarket" role="tabpanel">
+      <div class="panel-note">Best bid and ask from Gamma for the top 50 active markets by 24h volume, filtered to markets accepting orders with both quotes.</div>
       <div class="panel-controls">
         <input type="search" id="polySearch" class="input" placeholder="Search prediction markets..." />
         <select id="polySort" class="select">
-          <option value="spread">Sort: Highest Spread / Mispricing</option>
+          <option value="spread">Sort: Widest Quoted Spread</option>
           <option value="volume">Sort: Highest 24h Volume</option>
           <option value="liquidity">Sort: Highest Liquidity</option>
         </select>
@@ -179,8 +207,7 @@
           <thead>
             <tr>
               <th>Market Question</th>
-              <th>YES / NO</th>
-              <th>YES+NO Sum</th>
+              <th>Best Bid / Ask</th>
               <th>Book Spread</th>
               <th>24h Volume</th>
               <th>Liquidity</th>
@@ -188,7 +215,7 @@
             </tr>
           </thead>
           <tbody id="polyTableBody">
-            <tr><td colspan="7" class="empty-cell">Fetching Polymarket Gamma API...</td></tr>
+            <tr><td colspan="6" class="empty-cell">Fetching Polymarket Gamma API...</td></tr>
           </tbody>
         </table>
       </div>
@@ -196,45 +223,52 @@
 
     <!-- Pro Bot Kit Upsell -->
     <section class="pro-section" id="pro-kit">
-      <div class="pro-badge">PRO AUTOMATION KIT · v1.0</div>
       <div class="pro-grid">
         <div class="pro-copy">
-          <h2>Crypto Alpha Scanner Pro Bot Kit — <span class="price-tag">$19 USDC</span></h2>
-          <p>
-            Turn this live dashboard into a 24/7 automated alert &amp; execution-ready CLI pipeline. Zero external dependencies — runs on any VPS, Mac, Linux, or Windows machine with Python 3.10+.
-          </p>
+          <h2>Pro Alert Bot Kit <span class="price-tag">· 19 USDC ($19)</span></h2>
+          <p>Get funding and Polymarket spread alerts in Telegram or Discord. Run the kit on your own machine with Python 3.10+ and public market feeds.</p>
           <ul class="pro-features">
-            <li><strong>24/7 CLI Scanner (<code>scanner_pro.py</code>):</strong> Polls Hyperliquid, Binance Futures, and Polymarket Gamma APIs on custom intervals.</li>
-            <li><strong>Cross-Venue Funding Arb Detector:</strong> Flags delta-neutral HL vs Binance funding spreads above your APR threshold.</li>
-            <li><strong>Polymarket Mispricing Alerts:</strong> Detects YES+NO sum deviations (&lt;$0.98 or &gt;$1.02) and wide book spreads on high-volume markets.</li>
-            <li><strong>Discord / Slack / Webhook Alerts + CSV/JSON Export:</strong> Instant push notifications + structured logs.</li>
-            <li><strong>Full Unit Test Suite:</strong> Verified <code>unittest</code> coverage included.</li>
+            <li>Set funding APR, bid–ask spread and volume thresholds.</li>
+            <li>Keep a record with CSV and JSON output.</li>
+            <li>Get source, setup instructions and a test suite in one ZIP.</li>
           </ul>
         </div>
 
         <div class="pro-checkout">
-          <h3>Instant Delivery via USDC</h3>
-          <p class="checkout-step">1. Send <strong>19 USDC</strong> (Base, Arbitrum, Polygon, or Ethereum) to:</p>
+          <h3>Pay with USDC</h3>
+          <p class="checkout-step">1. Send <strong>19 USDC</strong> on Base, Arbitrum One or Ethereum mainnet to:</p>
           <div class="wallet-box">
             <code id="walletAddress">0x9bf9be52795B16B15984Cb031bA26A8718a05737</code>
             <button class="btn btn-copy" id="copyWalletBtn" type="button">Copy</button>
           </div>
           <span class="copy-feedback" id="copyFeedback" aria-live="polite"></span>
 
-          <p class="checkout-step">2. Email your Tx hash for instant ZIP delivery (<code>crypto-alpha-scanner-pro-v1.0.zip</code>):</p>
+          <p class="checkout-step">2. Email your chain and transaction hash for manual payment verification and ZIP delivery.</p>
           <a
             class="btn btn-pro btn-block"
             id="mailtoBtn"
-            href="mailto:alborotv@gmail.com?subject=Crypto%20Alpha%20Scanner%20Pro%20Bot%20Kit%20(%2419%20USDC)&body=Hi%2C%20I%20sent%20%2419%20USDC%20to%200x9bf9be52795B16B15984Cb031bA26A8718a05737.%0A%0ATx%20Hash%3A%20%0AChain%20(Base%2FArbitrum%2FPolygon%2FEth)%3A%20%0ADelivery%20Email%3A%20"
+            href="mailto:admin@ratingplay.cc?subject=Pro%20Alert%20Bot%20Kit%20USDC%20payment&amp;body=Chain%3A%20%0ATransaction%20hash%3A%20"
           >
-            ✉ Send Tx Hash to alborotv@gmail.com
+            Email Transaction Hash
           </a>
           <p class="checkout-note">
-            Package: <code>crypto-alpha-scanner-pro-v1.0.zip</code> · Pure Python 3 · MIT License
+            <code>crypto-alpha-pro-kit-v1.0.zip</code>
           </p>
         </div>
       </div>
     </section>
+    <aside class="partner-grid" aria-label="Business and partnerships">
+      <section>
+        <h2>Custom Trading Bots &amp; Signal Feeds</h2>
+        <p>Tell us which venues, signals and delivery channels your team needs.</p>
+        <a class="btn btn-secondary" href="mailto:admin@ratingplay.cc?subject=Custom%20trading%20bot%20or%20signal%20feed">Discuss Your Project</a>
+      </section>
+      <section id="exchange-referral" aria-label="Exchange referral slot">
+        <h2>Binance Futures</h2>
+        <p>Affiliate link. We may earn a commission if you sign up.</p>
+        <a class="btn btn-secondary" href="https://www.binance.com/register?ref=VV7NYW90" target="_blank" rel="sponsored noopener noreferrer">Open Binance Futures Account ↗</a>
+      </section>
+    </aside>
   </main>
 
   <footer class="footer">
@@ -242,6 +276,6 @@
     <span>Not financial advice. Verify execution liquidity before trading.</span>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=terminal-2"></script>
 </body>
 </html>

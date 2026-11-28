@@ -47,7 +47,7 @@
         <input type="checkbox" id="autoRefreshToggle" checked />
         <span>Auto 60s</span>
       </label>
-      <a class="btn btn-pro" href="#pro-kit">⚡ Pro Bot Kit ($19)</a>
+      <a class="btn btn-pro" href="#pro-kit">⚡ Pro Bot Kit · $11.40 (-40%)</a>
     </div>
   </header>
 
@@ -202,17 +202,25 @@
     <section class="pro-section" id="pro-kit">
       <div class="pro-grid">
         <div class="pro-copy">
-          <h2>Pro Alert Bot Kit <span class="price-tag">· 19 USDC ($19)</span></h2>
-          <p>Get funding and Polymarket spread alerts in Telegram or Discord. Run the kit on your own machine with Python 3.10+ and public market feeds.</p>
+          <h2>Pro Alert Bot Kit <span class="price-tag">· <s>$19</s> $11.40 (40% OFF · CYBER40)</span></h2>
+          <p>Get funding and Polymarket spread alerts in Telegram or Discord. Run the kit on your own machine with Python 3.10+ stdlib and public market feeds — zero API keys or paid SaaS.</p>
           <ul class="pro-features">
             <li>Set funding APR, bid–ask spread and volume thresholds.</li>
             <li>Keep a record with CSV and JSON output.</li>
-            <li>Get source, setup instructions and a test suite in one ZIP.</li>
+            <li>Get <code>scanner_pro.py</code>, <code>test_scanner_pro.py</code> &amp; setup README in one instant ZIP.</li>
           </ul>
+          <details open style="margin-top:14px;border-top:1px solid rgba(255,255,255,0.12);padding-top:12px;">
+            <summary style="cursor:pointer;font-weight:700;font-size:0.86rem;letter-spacing:0.03em;margin-bottom:8px;">Peek inside crypto-alpha-pro-kit-v1.0.zip (CLI &amp; Alert Preview)</summary>
+            <pre style="margin:0;padding:12px;background:rgba(0,0,0,0.42);border:1px solid rgba(255,255,255,0.12);border-radius:8px;overflow-x:auto;font-size:0.78rem;line-height:1.5;"><code># Zero-dependency Python 3.10+ CLI (scanner_pro.py)
+$ python3 scanner_pro.py --min-apr 35 --min-poly-spread 0.04 \
+    --csv alerts.csv --json alerts.json --interval 300
+[ALERT] Cross-Venue Arb | XMR | HL -247.3% vs BN -18.4% | Spread 228.9% APR
+[ALERT] Polymarket Spread | Bid 0.42 / Ask 0.48 | 6.0c book spread | Vol $184k</code></pre>
+          </details>
         </div>
 
         <div class="pro-checkout">
-          <a class="btn btn-pro btn-block" href="https://playmaster72.gumroad.com/l/crypto-alpha-scanner?offer_code=CYBER40" data-umami-event="gumroad-click">Buy on Gumroad · $11.40 (40% OFF · CYBER40)</a>
+          <a class="btn btn-pro btn-block" href="https://playmaster72.gumroad.com/l/crypto-alpha-scanner?offer_code=CYBER40" target="_blank" rel="noopener noreferrer" data-umami-event="gumroad-click">Buy on Gumroad · $11.40 (40% OFF · Instant ZIP) ↗</a>
           <h3>Pay with USDC</h3>
           <p class="checkout-step">1. Send <strong>19 USDC</strong> on Base, Arbitrum One or Ethereum mainnet to:</p>
           <div class="wallet-box">
@@ -250,7 +258,7 @@
   </main>
 
   <footer class="footer">
-    <span>By <a href="https://cipherhouse-hq.github.io/">CipherHouse</a> · <a href="https://x.com/cipher__house">@cipher__house</a> · Client-side live feeds from Hyperliquid, Binance Futures &amp; Polymarket Gamma API.</span>
+    <span>By <a href="https://cipherhouse-hq.github.io/">CipherHouse</a> · <a href="https://cipherhouse-hq.github.io/tokenguard-scanner/">TokenGuard</a> · <a href="https://cipherhouse-hq.github.io/crypto-yield-gas-hub/">Yield &amp; Gas Hub</a> · <a href="https://cipherhouse-hq.github.io/base-usdc-allowance-check/">Base USDC Check</a> · <a href="https://x.com/cipher__house">@cipher__house</a> · Client-side live feeds from Hyperliquid, Binance Futures &amp; Polymarket Gamma API.</span>
     <span>Not financial advice. Verify execution liquidity before trading.</span>
     <span><a href="https://github.com/cipherhouse-hq/crypto-alpha-scanner/issues/new" target="_blank" rel="noopener" data-umami-event="feedback-click">Feedback</a> · <a href="mailto:admin@ratingplay.cc?subject=Feedback-Crypto%20Alpha%20Scanner" target="_blank" rel="noopener" data-umami-event="feedback-click">Email feedback</a></span>
   </footer>

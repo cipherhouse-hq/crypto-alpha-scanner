@@ -20,6 +20,7 @@
   </script>
   <link rel="stylesheet" href="styles.css?v=cipherhouse" />
   <meta name="twitter:site" content="@cipher__house">
+  <script defer src="https://analytics.ratingplay.cc/script.js" data-website-id="602910a4-1961-442e-9165-1c764be4c25b" data-domains="cipherhouse-hq.github.io" data-exclude-search="true" data-exclude-hash="true" data-do-not-track="true"></script>
 </head>
 <body>
   <header class="topbar">
@@ -37,7 +38,7 @@
         <span class="pill pill-loading" id="pill-pm">Polymarket: ...</span>
       </div>
       <button class="btn btn-secondary" id="refreshBtn" type="button">↻ Refresh</button>
-      <button class="btn btn-secondary" id="shareAlpha" type="button" disabled>Share Live Alpha on X ↗</button>
+      <button class="btn btn-secondary" id="shareAlpha" type="button" disabled data-umami-event="share-x">Share Live Alpha on X ↗</button>
       <label class="toggle-wrap" title="Auto-refresh every 60 seconds">
         <input type="checkbox" id="autoRefreshToggle" checked />
         <span>Auto 60s</span>
@@ -142,7 +143,7 @@
         Gross funding spread for matching underlying tickers. Hyperliquid settles hourly. Binance uses the published contract interval when available. The model shorts the higher rate and longs the lower rate.
       </div>
       <div class="panel-controls referral-actions">
-        <a class="btn btn-secondary" href="https://www.binance.com/register?ref=VV7NYW90" target="_blank" rel="sponsored noopener noreferrer">Open Binance Futures Account ↗</a>
+        <a class="btn btn-secondary" href="https://www.binance.com/register?ref=VV7NYW90" target="_blank" rel="sponsored noopener noreferrer" data-umami-event="binance-click">Open Binance Futures Account ↗</a>
         <small>Affiliate link. We may earn a commission if you sign up.</small>
       </div>
       <div class="table-wrap">
@@ -207,7 +208,7 @@
         </div>
 
         <div class="pro-checkout">
-          <a class="btn btn-pro btn-block" href="https://playmaster72.gumroad.com/l/crypto-alpha-scanner">Buy on Gumroad · $19</a>
+          <a class="btn btn-pro btn-block" href="https://playmaster72.gumroad.com/l/crypto-alpha-scanner" data-umami-event="gumroad-click">Buy on Gumroad · $19</a>
           <h3>Pay with USDC</h3>
           <p class="checkout-step">1. Send <strong>19 USDC</strong> on Base, Arbitrum One or Ethereum mainnet to:</p>
           <div class="wallet-box">
@@ -239,7 +240,7 @@
       <section id="exchange-referral" aria-label="Exchange referral slot">
         <h2>Binance Futures</h2>
         <p>Affiliate link. We may earn a commission if you sign up.</p>
-        <a class="btn btn-secondary" href="https://www.binance.com/register?ref=VV7NYW90" target="_blank" rel="sponsored noopener noreferrer">Open Binance Futures Account ↗</a>
+        <a class="btn btn-secondary" href="https://www.binance.com/register?ref=VV7NYW90" target="_blank" rel="sponsored noopener noreferrer" data-umami-event="binance-click">Open Binance Futures Account ↗</a>
       </section>
     </aside>
   </main>

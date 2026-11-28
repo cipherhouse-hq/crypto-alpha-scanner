@@ -47,15 +47,8 @@ body {
 }
 
 .logo-mark {
-  width: 40px;
-  height: 40px;
+  flex-shrink: 0;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--accent), var(--pro));
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  font-size: 1.3rem;
-  color: #fff;
 }
 
 .brand h1 {

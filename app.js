@@ -6,6 +6,8 @@ const API_URLS = {
   binanceIntervals: 'https://fapi.binance.com/fapi/v1/fundingInfo',
   binanceContracts: 'https://fapi.binance.com/fapi/v1/exchangeInfo',
   polymarket: 'https://gamma-api.polymarket.com/markets?active=true&closed=false&limit=50&order=volume24hr&ascending=false',
+  x402FreeFunding: 'https://cipherhouse-x402-api.pages.dev/v1/free/funding',
+  x402ProFunding: 'https://cipherhouse-x402-api.pages.dev/v1/pro/funding-alpha',
 };
 
 const PRO_WALLET = '0x9bf9be52795B16B15984Cb031bA26A8718a05737';
@@ -152,6 +154,75 @@ function estimateCarry(pair, { capital, leverage, days, hlFee, bnFee }) {
   return { notional, roundTrip, dailyNet, netApr, breakEven };
 }
 
+function parseX402FreeFunding(payload) {
+  const markets = Array.isArray(payload?.markets) ? payload.markets : [];
+  const rows = [];
+  for (const m of markets) {
+    const rate = number(m?.fundingRateHourly);
+    const markPx = number(m?.markPrice);
+    const dayVol = Number(m?.volume24hUsd);
+    if (!m?.symbol || !Number.isFinite(rate) || !Number.isFinite(markPx) || markPx <= 0) continue;
+    const apr = annualizeRate(rate, 24);
+    rows.push({
+      symbol: m.symbol,
+      base: String(m.symbol).toUpperCase(),
+      venue: 'Hyperliquid',
+      markPrice: markPx,
+      periodRate: rate,
+      periodLabel: '1h',
+      apr,
+      absApr: Math.abs(apr),
+      volume24h: Number.isFinite(dayVol) ? dayVol : 0,
+      bias: apr >= 0 ? 'Short Perp / Long Spot' : 'Long Perp / Short Spot',
+    });
+  }
+  return rows;
+}
+
+function computeSingleVenueCarry(hlRows) {
+  if (!Array.isArray(hlRows) || !hlRows.length) return [];
+  return hlRows
+    .map((r) => {
+      const hlName = r.symbol ?? r.base;
+      const spreadApr = Math.abs(Number(r.apr) || 0);
+      const suggestion =
+        r.apr >= 0
+          ? `Short HL ${hlName} / Long Spot`
+          : `Long HL ${hlName} / Short Spot`;
+      return {
+        id: `HL-${r.base}`,
+        base: r.base,
+        mode: 'single-venue',
+        hlName,
+        bnName: 'Spot',
+        hlApr: r.apr,
+        bnApr: 0,
+        spreadApr,
+        suggestion,
+      };
+    })
+    .sort((a, b) => b.spreadApr - a.spreadApr);
+}
+
+function buildPairActionSnippets(pair, result) {
+  if (!pair) return null;
+  const thresholdApr = Math.max(15, Math.min(250, Math.round(((pair.spreadApr || 0) * 0.6) / 5) * 5));
+  const botCmd = `python3 scanner_pro.py --min-apr ${thresholdApr} --interval 300 --csv alerts.csv`;
+  const x402Curl = `curl -s "${API_URLS.x402ProFunding}?minApr=${thresholdApr}"`;
+  const binanceLabel =
+    pair.mode === 'single-venue'
+      ? `Hedge ${pair.base} on Binance Futures ↗`
+      : `Trade ${pair.bnName} on Binance Futures ↗`;
+  const title =
+    pair.mode === 'single-venue'
+      ? `${pair.hlName} Spot-vs-Perp Carry · ${pair.spreadApr.toFixed(1)}% APR`
+      : `${pair.hlName} / ${pair.bnName} Arb · ${pair.spreadApr.toFixed(1)}% Spread`;
+  const meta = result
+    ? `Est. ${result.dailyNet.toFixed(2)} USDC/day net · break-even ${Number.isFinite(result.breakEven) ? `${result.breakEven.toFixed(1)}d` : 'n/a'} · alert threshold ≥${thresholdApr}% APR`
+    : `Alert threshold ≥${thresholdApr}% APR · self-host, hosted alerts, or x402 agent API`;
+  return { thresholdApr, botCmd, x402Curl, binanceLabel, title, meta };
+}
+
 function shareText(top, updated) {
   const time = updated.toISOString().slice(11, 16);
   const apr = `${top.apr >= 0 ? '+' : ''}${top.apr.toFixed(1)}%`;
@@ -212,6 +283,14 @@ if (typeof document !== 'undefined') {
     netApr: document.getElementById('calcNetApr'),
     dailyNet: document.getElementById('calcDaily'),
     breakEven: document.getElementById('calcBreakEven'),
+    calcActionStrip: document.getElementById('calcActionStrip'),
+    calcActionTitle: document.getElementById('calcActionTitle'),
+    calcActionMeta: document.getElementById('calcActionMeta'),
+    calcBinanceCta: document.getElementById('calcBinanceCta'),
+    calcBotCmd: document.getElementById('calcBotCmd'),
+    calcX402Cmd: document.getElementById('calcX402Cmd'),
+    copyBotCmdBtn: document.getElementById('copyBotCmdBtn'),
+    copyX402CmdBtn: document.getElementById('copyX402CmdBtn'),
     share: document.getElementById('shareAlpha'),
   };
 
@@ -244,12 +323,30 @@ if (typeof document !== 'undefined') {
       fetchJson(API_URLS.polymarket),
     ]);
 
-    const hlRows = hlRes.status === 'fulfilled' ? parseHyperliquidFunding(hlRes.value) : [];
+    let hlRows = hlRes.status === 'fulfilled' ? parseHyperliquidFunding(hlRes.value) : [];
+    let hlFallbackUsed = false;
+    if (!hlRows.length) {
+      try {
+        const x402Free = await fetchJson(API_URLS.x402FreeFunding);
+        hlRows = parseX402FreeFunding(x402Free);
+        hlFallbackUsed = hlRows.length > 0;
+      } catch {
+        hlRows = [];
+      }
+    }
     const bnRows = bnRes.status === 'fulfilled' ? parseBinanceFunding(...bnRes.value) : [];
     const pmRows = pmRes.status === 'fulfilled' ? parsePolymarketMarkets(pmRes.value) : [];
 
-    setPill(els.pillHl, `Hyperliquid: ${hlRows.length ? 'LIVE' : 'ERR'}`, hlRows.length ? 'live' : 'fallback');
-    setPill(els.pillBn, `Binance: ${bnRows.length ? 'LIVE' : 'ERR'}`, bnRows.length ? 'live' : 'fallback');
+    setPill(
+      els.pillHl,
+      `Hyperliquid: ${hlRows.length ? (hlFallbackUsed ? 'EDGE' : 'LIVE') : 'ERR'}`,
+      hlRows.length ? 'live' : 'fallback'
+    );
+    setPill(
+      els.pillBn,
+      `Binance: ${bnRows.length ? 'LIVE' : 'GEO/ERR'}`,
+      bnRows.length ? 'live' : 'fallback'
+    );
     setPill(
       els.pillPm,
       `Polymarket: ${pmRows.length ? 'LIVE' : 'ERR'}`,
@@ -257,7 +354,9 @@ if (typeof document !== 'undefined') {
     );
 
     state.funding = [...hlRows, ...bnRows].sort((a, b) => b.absApr - a.absApr);
-    state.arb = computeCrossVenueArb(hlRows, bnRows);
+    const crossArb = computeCrossVenueArb(hlRows, bnRows);
+    state.arb = crossArb.length ? crossArb : computeSingleVenueCarry(hlRows);
+    state.arbMode = crossArb.length ? 'cross-venue' : (state.arb.length ? 'single-venue' : 'none');
     state.polymarket = pmRows;
     state.updated = new Date();
     els.refreshBtn.disabled = false;
@@ -268,7 +367,14 @@ if (typeof document !== 'undefined') {
     renderArb();
     renderPolymarket();
     const selected = els.pair.value;
-    els.pair.replaceChildren(...state.arb.map((row) => new Option(`${row.hlName} / ${row.bnName}`, row.id)));
+    els.pair.replaceChildren(
+      ...state.arb.map((row) =>
+        new Option(
+          row.mode === 'single-venue' ? `${row.hlName} / Spot (HL)` : `${row.hlName} / ${row.bnName}`,
+          row.id
+        )
+      )
+    );
     if (state.arb.some((row) => row.id === selected)) els.pair.value = selected;
     els.pair.disabled = !state.arb.length;
     renderCalculator();
@@ -284,9 +390,34 @@ if (typeof document !== 'undefined') {
     els.netApr.classList.toggle('neg', Boolean(result && result.netApr < 0));
     els.dailyNet.textContent = result ? `${result.dailyNet.toFixed(2)} USDC` : '—';
     els.breakEven.textContent = result ? (Number.isFinite(result.breakEven) ? `${result.breakEven.toFixed(2)} days` : 'No break-even') : '—';
+    const modeNote = pair?.mode === 'single-venue' ? ' (Binance feed unavailable; HL Spot-vs-Perp fallback)' : '';
     els.calcStatus.textContent = result
-      ? `${pair.suggestion} · ${formatUsd(result.notional)} per leg · ${result.roundTrip.toFixed(2)} USDC round-trip fees`
+      ? `${pair.suggestion} · ${formatUsd(result.notional)} per leg · ${result.roundTrip.toFixed(2)} USDC round-trip fees${modeNote}`
       : pair ? 'Enter valid capital, leverage, holding period and fees.' : 'Waiting for matching live contracts from both venues.';
+
+    const snippets = buildPairActionSnippets(pair, result || null);
+    if (els.calcActionStrip) {
+      els.calcActionStrip.hidden = !snippets;
+      if (snippets) {
+        els.calcActionTitle.textContent = snippets.title;
+        els.calcActionMeta.textContent = snippets.meta;
+        els.calcBinanceCta.textContent = snippets.binanceLabel;
+        els.calcBotCmd.textContent = snippets.botCmd;
+        els.calcX402Cmd.textContent = snippets.x402Curl;
+      }
+    }
+  }
+
+  function selectPairInCalculator(pairId, baseFallback) {
+    let target = state.arb.find((row) => row.id === pairId);
+    if (!target && baseFallback) {
+      target = state.arb.find((row) => row.base === baseFallback);
+    }
+    if (!target) return;
+    els.pair.value = target.id;
+    renderCalculator();
+    window.umami?.track?.('pair-model');
+    els.calculator.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   function renderKpis() {
@@ -329,10 +460,11 @@ if (typeof document !== 'undefined') {
       .slice(0, 80);
 
     if (!filtered.length) {
-      els.fundingBody.innerHTML = '<tr><td colspan="7" class="empty-cell">No matching perp markets.</td></tr>';
+      els.fundingBody.innerHTML = '<tr><td colspan="8" class="empty-cell">No matching perp markets.</td></tr>';
       return;
     }
 
+    const arbBases = new Set(state.arb.map((a) => a.base));
     els.fundingBody.innerHTML = filtered
       .map(
         (r) => `
@@ -344,6 +476,7 @@ if (typeof document !== 'undefined') {
         <td class="mono ${r.apr >= 0 ? 'pos' : 'neg'}">${r.apr >= 0 ? '+' : ''}${r.apr.toFixed(2)}%</td>
         <td>${r.bias}</td>
         <td class="mono">${formatUsd(r.volume24h)}</td>
+        <td>${arbBases.has(r.base) ? `<button class="btn btn-copy btn-xs" type="button" data-model-base="${escapeHtml(r.base)}">Model →</button>` : '—'}</td>
       </tr>`
       )
       .join('');
@@ -352,18 +485,19 @@ if (typeof document !== 'undefined') {
   function renderArb() {
     const rows = state.arb.slice(0, 60);
     if (!rows.length) {
-      els.arbBody.innerHTML = '<tr><td colspan="5" class="empty-cell">No overlapping tickers found.</td></tr>';
+      els.arbBody.innerHTML = '<tr><td colspan="6" class="empty-cell">No overlapping tickers found.</td></tr>';
       return;
     }
     els.arbBody.innerHTML = rows
       .map(
         (r) => `
       <tr>
-        <td class="mono"><strong>${escapeHtml(r.bnName)}</strong></td>
+        <td class="mono"><strong>${escapeHtml(r.mode === 'single-venue' ? `${r.hlName} (HL Spot)` : r.bnName)}</strong></td>
         <td class="mono ${r.hlApr >= 0 ? 'pos' : 'neg'}">${r.hlApr >= 0 ? '+' : ''}${r.hlApr.toFixed(2)}%</td>
-        <td class="mono ${r.bnApr >= 0 ? 'pos' : 'neg'}">${r.bnApr >= 0 ? '+' : ''}${r.bnApr.toFixed(2)}%</td>
+        <td class="mono ${r.bnApr >= 0 ? 'pos' : 'neg'}">${r.mode === 'single-venue' ? '0.00% (Spot)' : `${r.bnApr >= 0 ? '+' : ''}${r.bnApr.toFixed(2)}%`}</td>
         <td class="mono pos">${r.spreadApr.toFixed(2)}%</td>
         <td>${escapeHtml(r.suggestion)}</td>
+        <td><button class="btn btn-copy btn-xs" type="button" data-model-pair="${escapeHtml(r.id)}">Model →</button></td>
       </tr>`
       )
       .join('');
@@ -434,10 +568,34 @@ if (typeof document !== 'undefined') {
   els.copyWalletBtn?.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(PRO_WALLET);
-      els.copyFeedback.textContent = 'Copied USDC address to clipboard!';
+      els.copyFeedback.textContent = 'Copied USDC address (11.40 USDC CYBER40) to clipboard!';
     } catch {
       els.copyFeedback.textContent = 'Copy manually: ' + PRO_WALLET;
     }
+  });
+
+  function wireCopySnippet(btn, codeEl, defaultLabel) {
+    btn?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(codeEl.textContent || '');
+        btn.textContent = 'Copied ✓';
+        setTimeout(() => { btn.textContent = defaultLabel; }, 1600);
+      } catch {
+        btn.textContent = 'Copy failed';
+        setTimeout(() => { btn.textContent = defaultLabel; }, 1600);
+      }
+    });
+  }
+  wireCopySnippet(els.copyBotCmdBtn, els.calcBotCmd, 'Copy CLI');
+  wireCopySnippet(els.copyX402CmdBtn, els.calcX402Cmd, 'Copy cURL');
+
+  els.arbBody?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-model-pair]');
+    if (btn) selectPairInCalculator(btn.dataset.modelPair);
+  });
+  els.fundingBody?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-model-base]');
+    if (btn) selectPairInCalculator(null, btn.dataset.modelBase);
   });
 
   function setupAutoRefresh() {
@@ -459,8 +617,11 @@ if (typeof module !== 'undefined' && module.exports) {
     annualizeRate,
     normalizeSymbol,
     parseHyperliquidFunding,
+    parseX402FreeFunding,
     parseBinanceFunding,
     computeCrossVenueArb,
+    computeSingleVenueCarry,
+    buildPairActionSnippets,
     parsePolymarketMarkets,
     estimateCarry,
     shareText,

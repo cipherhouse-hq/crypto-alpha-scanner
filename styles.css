@@ -462,3 +462,94 @@ tbody tr:hover {
 .referral-actions { align-items: center; }
 .referral-actions small { color: var(--muted); }
 button:disabled { opacity: .55; cursor: not-allowed; }
+
+.topbar-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.8rem;
+}
+
+.topbar-links a {
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.topbar-links a:hover {
+  color: var(--accent);
+}
+
+.calc-action-strip {
+  margin-top: 0.9rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.action-strip-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.4rem 0.8rem;
+}
+
+.action-strip-head strong {
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.action-strip-meta {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
+.action-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.snippet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 0.65rem;
+}
+
+.snippet-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+  min-width: 0;
+}
+
+.snippet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.snippet-card pre {
+  margin: 0;
+  overflow-x: auto;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--accent);
+  font-family: var(--font-mono);
+}
+
+.btn-xs {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.74rem;
+  white-space: nowrap;
+}

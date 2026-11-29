@@ -85,7 +85,67 @@ function runTests() {
     assert.ok(html.includes('mailto:admin@ratingplay.cc'));
     assert.ok(html.includes('crypto-alpha-pro-kit-v1.0.zip'));
     assert.ok(html.includes('$19'));
-    assert.equal((html.match(/ref=VV7NYW90" target="_blank" rel="sponsored noopener noreferrer"/g) || []).length, 2);
+    assert.ok(html.includes('11.40 USDC'));
+    assert.ok((html.match(/ref=VV7NYW90" target="_blank" rel="sponsored noopener noreferrer"/g) || []).length >= 2);
+  });
+
+  test('parseX402FreeFunding parses CipherHouse edge fallback payload', () => {
+    const rows = app.parseX402FreeFunding({
+      markets: [
+        { symbol: 'XMR', markPrice: 423.94, fundingRateHourly: -0.0005, volume24hUsd: 90000000 },
+        { symbol: 'BAD', markPrice: 0, fundingRateHourly: 0.0001 },
+      ],
+    });
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].base, 'XMR');
+    assert.equal(rows[0].venue, 'Hyperliquid');
+    assert.ok(rows[0].apr < -400);
+    assert.equal(rows[0].bias, 'Long Perp / Short Spot');
+  });
+
+  test('computeSingleVenueCarry enables calculator fallback when Binance is unavailable', () => {
+    const hl = [
+      { symbol: 'SOL', base: 'SOL', apr: 55.2 },
+      { symbol: 'XMR', base: 'XMR', apr: -120.4 },
+    ];
+    const carry = app.computeSingleVenueCarry(hl);
+    assert.equal(carry.length, 2);
+    assert.equal(carry[0].id, 'HL-XMR');
+    assert.equal(carry[0].mode, 'single-venue');
+    assert.ok(Math.abs(carry[0].spreadApr - 120.4) < 1e-6);
+    assert.match(carry[0].suggestion, /Long HL XMR \/ Short Spot/);
+    const est = app.estimateCarry(carry[0], { capital: 1000, leverage: 1, days: 30, hlFee: 0.045, bnFee: 0.05 });
+    assert.ok(est && est.netApr > 0);
+  });
+
+  test('buildPairActionSnippets tailors CLI, x402 curl, and Binance CTA to selected pair', () => {
+    const cross = app.buildPairActionSnippets(
+      { hlName: 'SOL', bnName: 'SOLUSDT', base: 'SOL', spreadApr: 80 },
+      { dailyNet: 1.5, breakEven: 1.2 }
+    );
+    assert.equal(cross.thresholdApr, 50);
+    assert.match(cross.botCmd, /scanner_pro\.py --min-apr 50/);
+    assert.match(cross.x402Curl, /cipherhouse-x402-api\.pages\.dev\/v1\/pro\/funding-alpha\?minApr=50/);
+    assert.match(cross.binanceLabel, /Trade SOLUSDT on Binance Futures/);
+
+    const single = app.buildPairActionSnippets(
+      { hlName: 'XMR', bnName: 'Spot', base: 'XMR', mode: 'single-venue', spreadApr: 600 },
+      null
+    );
+    assert.equal(single.thresholdApr, 250);
+    assert.match(single.binanceLabel, /Hedge XMR on Binance Futures/);
+  });
+
+  test('index.html wires all CipherHouse portals with Umami events and zero QuietStack leaks', () => {
+    const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+    assert.ok(html.includes('https://playmaster72.gumroad.com/l/crypto-alpha-scanner?offer_code=CYBER40'));
+    assert.ok(html.includes('https://cipherhouse-alerts.pages.dev/'));
+    assert.ok(html.includes('https://cipherhouse-x402-api.pages.dev/'));
+    assert.ok(html.includes('https://cipherhouse-sponsors.pages.dev/'));
+    for (const ev of ['gumroad-click', 'binance-click', 'alerts-click', 'x402-click', 'sponsor-click', 'share-x']) {
+      assert.ok(html.includes(`data-umami-event="${ev}"`), `missing umami event ${ev}`);
+    }
+    assert.equal(/quietstack/i.test(html), false, 'QuietStack brand leak detected');
   });
 
   test('carry deducts entry and exit taker fees on both equal-notional legs', () => {

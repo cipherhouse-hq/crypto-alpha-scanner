@@ -18,7 +18,7 @@
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Crypto Alpha Scanner & Pro Bot Kit","applicationCategory":"FinanceApplication","operatingSystem":"Web, Windows, macOS, Linux","url":"https://cipherhouse-hq.github.io/crypto-alpha-scanner/","description":"Live client-side scanner for Hyperliquid and Binance Futures perpetual funding-rate arbitrage and Polymarket mispriced spreads, with an optional 24/7 Python CLI Pro Bot Kit.","author":{"@type":"Organization","name":"CipherHouse","url":"https://cipherhouse-hq.github.io/","sameAs":["https://x.com/cipher__house"]},"offers":[{"@type":"Offer","name":"Free Live Web Scanner","price":"0","priceCurrency":"USD","url":"https://cipherhouse-hq.github.io/crypto-alpha-scanner/"},{"@type":"Offer","name":"Pro Python CLI Bot Kit (USDC)","price":"19","priceCurrency":"USD","description":"Python 3.10+ CLI scanner with Telegram and Discord alerts and CSV/JSON export. Pay 19 USDC on Base, Arbitrum One or Ethereum mainnet.","url":"https://cipherhouse-hq.github.io/crypto-alpha-scanner/#pro-kit"}]}
   </script>
-  <link rel="stylesheet" href="styles.css?v=cipherhouse" />
+  <link rel="stylesheet" href="styles.css?v=cipherhouse-2" />
   <meta name="twitter:site" content="@cipher__house">
   <script defer src="https://analytics.ratingplay.cc/script.js" data-website-id="602910a4-1961-442e-9165-1c764be4c25b" data-domains="cipherhouse-hq.github.io" data-exclude-search="true" data-exclude-hash="true" data-do-not-track="true"></script>
   <meta property="og:image" content="https://cipherhouse-hq.github.io/crypto-alpha-scanner/social.png" />
@@ -47,6 +47,11 @@
         <input type="checkbox" id="autoRefreshToggle" checked />
         <span>Auto 60s</span>
       </label>
+      <nav class="topbar-links" aria-label="CipherHouse portals">
+        <a href="https://cipherhouse-alerts.pages.dev/" target="_blank" rel="noopener noreferrer" data-umami-event="alerts-click">Alerts ($9/mo) ↗</a>
+        <a href="https://cipherhouse-x402-api.pages.dev/" target="_blank" rel="noopener noreferrer" data-umami-event="x402-click">x402 API ↗</a>
+        <a href="https://cipherhouse-sponsors.pages.dev/" target="_blank" rel="noopener noreferrer" data-umami-event="sponsor-click">Sponsors ↗</a>
+      </nav>
       <a class="btn btn-pro" href="#pro-kit">⚡ Pro Bot Kit · $11.40 (-40%)</a>
     </div>
   </header>
@@ -95,7 +100,35 @@
         <div><dt>Fee break-even</dt><dd id="calcBreakEven">—</dd></div>
       </dl>
       <p class="calc-status" id="calcStatus" aria-live="polite">Waiting for matching live contracts from both venues.</p>
-      <p class="calc-note">Uses current rates and editable example fees for entry and exit on both legs. Assumes stablecoin parity and constant funding during the hold. Excludes slippage, basis moves, transfer costs and liquidation.</p>
+      <div class="calc-action-strip" id="calcActionStrip" hidden>
+        <div class="action-strip-head">
+          <strong id="calcActionTitle">Act on this live funding spread</strong>
+          <span class="action-strip-meta" id="calcActionMeta">Live execution, automated alerts &amp; agent API</span>
+        </div>
+        <div class="action-cta-row">
+          <a class="btn btn-secondary" id="calcBinanceCta" href="https://www.binance.com/register?ref=VV7NYW90" target="_blank" rel="sponsored noopener noreferrer" data-umami-event="binance-click">Open Binance Futures Account ↗</a>
+          <a class="btn btn-pro" href="https://playmaster72.gumroad.com/l/crypto-alpha-scanner?offer_code=CYBER40" target="_blank" rel="noopener noreferrer" data-umami-event="gumroad-click">Pro Bot Kit · $11.40 (-40%) ↗</a>
+          <a class="btn btn-secondary" href="https://cipherhouse-alerts.pages.dev/" target="_blank" rel="noopener noreferrer" data-umami-event="alerts-click">Hosted Alerts · $9/mo ↗</a>
+          <a class="btn btn-secondary" href="https://cipherhouse-x402-api.pages.dev/" target="_blank" rel="noopener noreferrer" data-umami-event="x402-click">x402 API · $0.005/call ↗</a>
+        </div>
+        <div class="snippet-grid">
+          <div class="snippet-card">
+            <div class="snippet-head">
+              <span>Self-hosted Python alert (Pro Bot Kit)</span>
+              <button class="btn btn-copy btn-xs" id="copyBotCmdBtn" type="button">Copy CLI</button>
+            </div>
+            <pre><code id="calcBotCmd">python3 scanner_pro.py --min-apr 35 --interval 300 --csv alerts.csv</code></pre>
+          </div>
+          <div class="snippet-card">
+            <div class="snippet-head">
+              <span>AI Agent / Quant x402 API (Base USDC)</span>
+              <button class="btn btn-copy btn-xs" id="copyX402CmdBtn" type="button">Copy cURL</button>
+            </div>
+            <pre><code id="calcX402Cmd">curl -s "https://cipherhouse-x402-api.pages.dev/v1/pro/funding-alpha?minApr=35"</code></pre>
+          </div>
+        </div>
+      </div>
+      <p class="calc-note">Uses current rates and editable example fees for entry and exit on both legs. Assumes stablecoin parity and constant funding during the hold. Excludes slippage, basis moves, transfer costs and liquidation. Binance button is an affiliate link.</p>
     </section>
 
     <!-- Navigation Tabs -->
@@ -132,10 +165,11 @@
               <th>Annualized APR</th>
               <th>Carry Trade Bias</th>
               <th>24h Vol / OI</th>
+              <th>Model</th>
             </tr>
           </thead>
           <tbody id="fundingTableBody">
-            <tr><td colspan="7" class="empty-cell">Fetching live funding rates...</td></tr>
+            <tr><td colspan="8" class="empty-cell">Fetching live funding rates...</td></tr>
           </tbody>
         </table>
       </div>
@@ -159,10 +193,11 @@
               <th>Binance APR</th>
               <th>Gross APR Spread</th>
               <th>Model Direction</th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody id="arbTableBody">
-            <tr><td colspan="5" class="empty-cell">Calculating cross-venue spreads...</td></tr>
+            <tr><td colspan="6" class="empty-cell">Calculating cross-venue spreads...</td></tr>
           </tbody>
         </table>
       </div>
@@ -222,7 +257,7 @@ $ python3 scanner_pro.py --min-apr 35 --min-poly-spread 0.04 \
         <div class="pro-checkout">
           <a class="btn btn-pro btn-block" href="https://playmaster72.gumroad.com/l/crypto-alpha-scanner?offer_code=CYBER40" target="_blank" rel="noopener noreferrer" data-umami-event="gumroad-click">Buy on Gumroad · $11.40 (40% OFF · Instant ZIP) ↗</a>
           <h3>Pay with USDC</h3>
-          <p class="checkout-step">1. Send <strong>19 USDC</strong> on Base, Arbitrum One or Ethereum mainnet to:</p>
+          <p class="checkout-step">1. Send <strong>11.40 USDC</strong> (CYBER40 40% OFF · reg. $19) on Base, Arbitrum One or Ethereum mainnet to:</p>
           <div class="wallet-box">
             <code id="walletAddress">0x9bf9be52795B16B15984Cb031bA26A8718a05737</code>
             <button class="btn btn-copy" id="copyWalletBtn" type="button">Copy</button>
@@ -233,7 +268,7 @@ $ python3 scanner_pro.py --min-apr 35 --min-poly-spread 0.04 \
           <a
             class="btn btn-pro btn-block"
             id="mailtoBtn"
-            href="mailto:admin@ratingplay.cc?subject=Pro%20Alert%20Bot%20Kit%20USDC%20payment&amp;body=Chain%3A%20%0ATransaction%20hash%3A%20"
+            href="mailto:admin@ratingplay.cc?subject=Pro%20Alert%20Bot%20Kit%20USDC%20payment%20(CYBER40)&amp;body=Promo%3A%20CYBER40%20(11.40%20USDC)%0AChain%3A%20%0ATransaction%20hash%3A%20"
           >
             Email Transaction Hash
           </a>
@@ -254,15 +289,20 @@ $ python3 scanner_pro.py --min-apr 35 --min-poly-spread 0.04 \
         <p>Affiliate link. We may earn a commission if you sign up.</p>
         <a class="btn btn-secondary" href="https://www.binance.com/register?ref=VV7NYW90" target="_blank" rel="sponsored noopener noreferrer" data-umami-event="binance-click">Open Binance Futures Account ↗</a>
       </section>
+      <section aria-label="Sponsorships and Media Kit">
+        <h2>Sponsor This Terminal</h2>
+        <p>Reach active perp funding traders &amp; quant builders with zero banner clutter. From $49/wk · Base USDC or invoice.</p>
+        <a class="btn btn-secondary" href="https://cipherhouse-sponsors.pages.dev/" target="_blank" rel="noopener noreferrer" data-umami-event="sponsor-click">View Media Kit &amp; Slots ↗</a>
+      </section>
     </aside>
   </main>
 
   <footer class="footer">
-    <span>By <a href="https://cipherhouse-hq.github.io/">CipherHouse</a> · <a href="https://cipherhouse-hq.github.io/tokenguard-scanner/">TokenGuard</a> · <a href="https://cipherhouse-hq.github.io/crypto-yield-gas-hub/">Yield &amp; Gas Hub</a> · <a href="https://cipherhouse-hq.github.io/base-usdc-allowance-check/">Base USDC Check</a> · <a href="https://twitter.com/intent/tweet?text=Live%20Hyperliquid%20%2B%20Binance%20perp%20funding%20spreads%20%26%20Polymarket%20book%20scanner%20by%20%40cipher__house&amp;url=https%3A%2F%2Fcipherhouse-hq.github.io%2Fcrypto-alpha-scanner%2F" target="_blank" rel="noopener noreferrer" data-umami-event="share-x">Share on X ↗</a> · <a href="https://x.com/cipher__house">@cipher__house</a> · Client-side live feeds from Hyperliquid, Binance Futures &amp; Polymarket Gamma API.</span>
+    <span>By <a href="https://cipherhouse-hq.github.io/">CipherHouse</a> · <a href="https://cipherhouse-hq.github.io/tokenguard-scanner/">TokenGuard</a> · <a href="https://cipherhouse-alerts.pages.dev/" target="_blank" rel="noopener noreferrer" data-umami-event="alerts-click">Alerts ($9/mo)</a> · <a href="https://cipherhouse-x402-api.pages.dev/" target="_blank" rel="noopener noreferrer" data-umami-event="x402-click">x402 API</a> · <a href="https://cipherhouse-sponsors.pages.dev/" target="_blank" rel="noopener noreferrer" data-umami-event="sponsor-click">Sponsors</a> · <a href="https://cipherhouse-hq.github.io/crypto-yield-gas-hub/">Yield &amp; Gas Hub</a> · <a href="https://cipherhouse-hq.github.io/base-usdc-allowance-check/">Base USDC Check</a> · <a href="https://twitter.com/intent/tweet?text=Live%20Hyperliquid%20%2B%20Binance%20perp%20funding%20spreads%20%26%20Polymarket%20book%20scanner%20by%20%40cipher__house&amp;url=https%3A%2F%2Fcipherhouse-hq.github.io%2Fcrypto-alpha-scanner%2F" target="_blank" rel="noopener noreferrer" data-umami-event="share-x">Share on X ↗</a> · <a href="https://x.com/cipher__house">@cipher__house</a> · Client-side live feeds from Hyperliquid, Binance Futures &amp; Polymarket Gamma API.</span>
     <span>Not financial advice. Verify execution liquidity before trading.</span>
     <span><a href="https://github.com/cipherhouse-hq/crypto-alpha-scanner/issues/new" target="_blank" rel="noopener" data-umami-event="feedback-click">Feedback</a> · <a href="mailto:admin@ratingplay.cc?subject=Feedback-Crypto%20Alpha%20Scanner" target="_blank" rel="noopener" data-umami-event="feedback-click">Email feedback</a></span>
   </footer>
 
-  <script src="app.js?v=terminal-2"></script>
+  <script src="app.js?v=terminal-3"></script>
 </body>
 </html>

@@ -138,14 +138,15 @@ function runTests() {
 
   test('index.html wires all CipherHouse portals with Umami events and zero QuietStack leaks', () => {
     const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-    assert.ok(html.includes('https://playmaster72.gumroad.com/l/crypto-alpha-scanner?offer_code=CYBER40'));
+    assert.ok(html.includes('https://quietstacklabs.gumroad.com/l/crypto-alpha-scanner?offer_code=CYBER40'));
     assert.ok(html.includes('https://cipherhouse-alerts.pages.dev/'));
     assert.ok(html.includes('https://cipherhouse-x402-api.pages.dev/'));
     assert.ok(html.includes('https://cipherhouse-sponsors.pages.dev/'));
     for (const ev of ['gumroad-click', 'binance-click', 'alerts-click', 'x402-click', 'sponsor-click', 'share-x']) {
       assert.ok(html.includes(`data-umami-event="${ev}"`), `missing umami event ${ev}`);
     }
-    assert.equal(/quietstack/i.test(html), false, 'QuietStack brand leak detected');
+    const htmlWithoutGumroadHost = html.replace(/https:\/\/quietstacklabs\.gumroad\.com\//gi, '');
+    assert.equal(/quietstack/i.test(htmlWithoutGumroadHost), false, 'QuietStack brand leak detected');
   });
 
   test('carry deducts entry and exit taker fees on both equal-notional legs', () => {

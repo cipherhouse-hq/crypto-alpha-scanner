@@ -86,7 +86,7 @@ function runTests() {
     assert.ok(html.includes('crypto-alpha-pro-kit-v1.0.zip'));
     assert.ok(html.includes('$19'));
     assert.ok(html.includes('19 USDC'));
-    assert.ok(!/CYBER40|11\.40/i.test(html));
+    assert.ok(!/cyber|11\.40/i.test(html));
     assert.ok((html.match(/ref=VV7NYW90" target="_blank" rel="sponsored noopener noreferrer"/g) || []).length >= 2);
   });
 

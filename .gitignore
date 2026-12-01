@@ -1,0 +1,3 @@
+# Paid kit files are delivered manually and must never be committed here.
+*.zip
+pro-bot-kit/

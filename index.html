@@ -118,7 +118,7 @@
               <span>Self-hosted Python alert (Pro Bot Kit)</span>
               <button class="btn btn-copy btn-xs" id="copyBotCmdBtn" type="button">Copy CLI</button>
             </div>
-            <pre><code id="calcBotCmd">python3 scanner_pro.py --min-apr 35 --interval 300 --csv alerts.csv</code></pre>
+            <pre><code id="calcBotCmd">python3 scanner_pro.py --min-apr 35 --watch 300 --csv alerts.csv</code></pre>
           </div>
           <div class="snippet-card">
             <div class="snippet-head">
@@ -248,10 +248,13 @@
           <details class="kit-preview" open data-umami-event="kit-preview" style="margin-top:14px;border-top:1px solid rgba(255,255,255,0.12);padding-top:12px;">
             <summary style="cursor:pointer;font-weight:700;font-size:0.86rem;letter-spacing:0.03em;margin-bottom:8px;">Peek inside crypto-alpha-pro-kit-v1.0.zip (CLI &amp; Alert Preview)</summary>
             <pre style="margin:0;padding:12px;background:rgba(0,0,0,0.42);border:1px solid rgba(255,255,255,0.12);border-radius:8px;overflow-x:auto;font-size:0.78rem;line-height:1.5;"><code># Zero-dependency Python 3.10+ CLI (scanner_pro.py)
-$ python3 scanner_pro.py --min-apr 35 --min-poly-spread 0.04 \
-    --csv alerts.csv --json alerts.json --interval 300
-[ALERT] Cross-Venue Arb | XMR | HL -247.3% vs BN -18.4% | Spread 228.9% APR
-[ALERT] Polymarket Spread | Bid 0.42 / Ask 0.48 | 6.0c book spread | Vol $184k</code></pre>
+$ python3 scanner_pro.py --min-apr 35 --min-spread 0.04 \
+    --csv alerts.csv --watch 300
+# Sample output (illustrative values)
+Crypto Alpha Scanner Pro Alert:
+- Gross spread: XMR 228.9 APR pts (Short Binance XMR / Long HL XMR)
+- Top Funding: XMR (Hyperliquid) -247.3% APR
+- Polymarket bid–ask spread: 6.0c | Sample market question</code></pre>
           </details>
         </div>
 

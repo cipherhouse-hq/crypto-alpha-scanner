@@ -207,7 +207,7 @@ function computeSingleVenueCarry(hlRows) {
 function buildPairActionSnippets(pair, result) {
   if (!pair) return null;
   const thresholdApr = Math.max(15, Math.min(250, Math.round(((pair.spreadApr || 0) * 0.6) / 5) * 5));
-  const botCmd = `python3 scanner_pro.py --min-apr ${thresholdApr} --interval 300 --csv alerts.csv`;
+  const botCmd = `python3 scanner_pro.py --min-apr ${thresholdApr} --watch 300 --csv alerts.csv`;
   const x402Curl = `curl -s "${API_URLS.x402ProFunding}?minApr=${thresholdApr}"`;
   const binanceLabel =
     pair.mode === 'single-venue'

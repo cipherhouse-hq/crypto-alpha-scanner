@@ -568,7 +568,7 @@ if (typeof document !== 'undefined') {
   els.copyWalletBtn?.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(PRO_WALLET);
-      els.copyFeedback.textContent = 'Copied USDC address (11.40 USDC CYBER40) to clipboard!';
+      els.copyFeedback.textContent = 'Copied USDC address (19 USDC) to clipboard!';
     } catch {
       els.copyFeedback.textContent = 'Copy manually: ' + PRO_WALLET;
     }

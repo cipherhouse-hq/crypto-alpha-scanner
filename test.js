@@ -138,11 +138,11 @@ function runTests() {
 
   test('index.html wires all CipherHouse portals with Umami events and zero QuietStack leaks', () => {
     const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-    assert.ok(html.includes('https://quietstacklabs.gumroad.com/l/crypto-alpha-scanner?offer_code=CYBER40'));
+    assert.ok(html.includes('https://cipherhouse-hq.github.io/crypto-alpha-scanner/#pro-kit'));
     assert.ok(html.includes('https://cipherhouse-alerts.pages.dev/'));
     assert.ok(html.includes('https://cipherhouse-x402-api.pages.dev/'));
     assert.ok(html.includes('https://cipherhouse-sponsors.pages.dev/'));
-    for (const ev of ['gumroad-click', 'binance-click', 'alerts-click', 'x402-click', 'sponsor-click', 'share-x']) {
+    for (const ev of ['usdc-buy-click', 'binance-click', 'alerts-click', 'x402-click', 'sponsor-click', 'share-x']) {
       assert.ok(html.includes(`data-umami-event="${ev}"`), `missing umami event ${ev}`);
     }
     const htmlWithoutGumroadHost = html.replace(/https:\/\/quietstacklabs\.gumroad\.com\//gi, '');

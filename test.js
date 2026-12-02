@@ -87,7 +87,7 @@ function runTests() {
     assert.ok(html.includes('$19'));
     assert.ok(html.includes('19 USDC'));
     assert.ok(!/cyber|11\.40/i.test(html));
-    assert.ok((html.match(/ref=VV7NYW90" target="_blank" rel="sponsored noopener noreferrer"/g) || []).length >= 2);
+    assert.ok(!/VV7NYW90|binance-click/.test(html));
   });
 
   test('parseX402FreeFunding parses CipherHouse edge fallback payload', () => {
@@ -143,7 +143,7 @@ function runTests() {
     assert.ok(html.includes('https://cipherhouse-alerts.pages.dev/'));
     assert.ok(html.includes('https://cipherhouse-x402-api.pages.dev/'));
     assert.ok(html.includes('https://cipherhouse-sponsors.pages.dev/'));
-    for (const ev of ['usdc-buy-click', 'binance-click', 'alerts-click', 'x402-click', 'sponsor-click', 'share-x']) {
+    for (const ev of ['usdc-buy-click', 'alerts-click', 'x402-click', 'sponsor-click', 'share-x']) {
       assert.ok(html.includes(`data-umami-event="${ev}"`), `missing umami event ${ev}`);
     }
     const htmlWithoutGumroadHost = html.replace(/https:\/\/quietstacklabs\.gumroad\.com\//gi, '');

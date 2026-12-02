@@ -401,7 +401,7 @@ if (typeof document !== 'undefined') {
       if (snippets) {
         els.calcActionTitle.textContent = snippets.title;
         els.calcActionMeta.textContent = snippets.meta;
-        els.calcBinanceCta.textContent = snippets.binanceLabel;
+        if (els.calcBinanceCta) els.calcBinanceCta.textContent = snippets.binanceLabel;
         els.calcBotCmd.textContent = snippets.botCmd;
         els.calcX402Cmd.textContent = snippets.x402Curl;
       }

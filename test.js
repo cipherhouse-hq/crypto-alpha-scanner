@@ -82,7 +82,7 @@ function runTests() {
   test('index.html includes USDC wallet, mailto, and ZIP reference', () => {
     const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
     assert.ok(html.includes('0x9bf9be52795B16B15984Cb031bA26A8718a05737'));
-    assert.ok(html.includes('mailto:admin@ratingplay.cc'));
+    assert.ok(html.includes('mailto:support@ratingplay.cc'));
     assert.ok(html.includes('crypto-alpha-pro-kit-v1.0.zip'));
     assert.ok(html.includes('$19'));
     assert.ok(html.includes('19 USDC'));
